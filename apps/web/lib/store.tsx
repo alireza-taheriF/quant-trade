@@ -20,6 +20,8 @@ export interface ExchangeConn {
   ipWhitelist: boolean;
   balanceUsdt: number;
   connectedAt: number;
+  /** حالت زنده: execution-engine نبود مجوز برداشت را تأیید کرده است */
+  verified?: boolean;
 }
 
 export type SubStatus = "ACTIVE" | "PAUSED_RISK" | "PAUSED_LOW_FUEL" | "STOPPED";
@@ -182,8 +184,42 @@ function seedAccount(): Account {
   };
 }
 
+export type Mode = "loading" | "demo" | "live";
+
+export interface SessionInfo {
+  email: string;
+  fullName: string | null;
+  plan: "FREE" | "PRO";
+  totpEnabled: boolean;
+}
+
+export interface ActResult {
+  ok: boolean;
+  error?: string;
+  data?: Record<string, unknown>;
+}
+
+/** پیام فارسی خطاهای سرور */
+export const ERROR_FA: Record<string, string> = {
+  exchange_not_verified: "کلید این صرافی هنوز تأیید امنیتی نشده است.",
+  sub_account_required: "کپی‌ترید فقط روی ساب‌اکانت اختصاصی فعال می‌شود.",
+  low_fuel: "موجودی Fuel کافی نیست.",
+  exchange_exists: "برای این صرافی قبلاً کلید ثبت شده است.",
+  bad_key: "کلید یا Secret نامعتبر است.",
+  strategy_in_use: "این استراتژی در یک ربات فعال استفاده می‌شود.",
+  unauthenticated: "نشست شما منقضی شده؛ دوباره وارد شوید.",
+  bad_origin: "درخواست از مبدأ نامعتبر.",
+  network: "ارتباط با سرور برقرار نشد.",
+};
+
 interface StoreValue {
   ready: boolean;
+  mode: Mode;
+  session: SessionInfo | null;
+  /** همه تغییرات حساب از این مسیر: در حالت زنده به سرور می‌رود، در حالت نمایشی محلی اجرا می‌شود */
+  act: (action: string, payload?: Record<string, unknown>) => Promise<ActResult>;
+  refreshAccount: () => Promise<void>;
+  logout: () => Promise<void>;
   account: Account;
   market: MarketSnapshot;
   marketLoading: boolean;
@@ -214,6 +250,8 @@ export function positionPnl(p: Position, price: number): { pnl: number; pct: num
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [account, setAccount] = useState<Account>(seedAccount);
   const [ready, setReady] = useState(false);
+  const [mode, setMode] = useState<Mode>("loading");
+  const [session, setSession] = useState<SessionInfo | null>(null);
   const [market, setMarket] = useState<MarketSnapshot>(SAMPLE_SNAPSHOT);
   const [marketLoading, setMarketLoading] = useState(true);
   const [toasts, setToasts] = useState<StoreValue["toasts"]>([]);
@@ -221,29 +259,63 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const accountRef = useRef(account);
   accountRef.current = account;
 
-  useEffect(() => {
+  const localWatchlist = (): string[] | null => {
     try {
-      const raw = localStorage.getItem(KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Account;
-        if (parsed.version === 2) setAccount(parsed);
-      }
+      const raw = localStorage.getItem(KEY + ".watch");
+      return raw ? (JSON.parse(raw) as string[]) : null;
     } catch {
-      /* حساب نمایشی پیش‌فرض */
+      return null;
     }
+  };
+
+  const refreshAccount = useCallback(async () => {
+    const r = await fetch("/api/account", { cache: "no-store" });
+    if (!r.ok) return;
+    const acc = (await r.json()) as Account;
+    setAccount((prev) => ({ ...acc, watchlist: localWatchlist() ?? prev.watchlist }));
+  }, []);
+
+  useEffect(() => {
     const t = document.documentElement.dataset.theme === "light" ? "light" : "dark";
     setThemeState(t);
-    setReady(true);
-  }, []);
+    (async () => {
+      let m: Mode = "demo";
+      try {
+        const r = await fetch("/api/auth/session", { cache: "no-store" });
+        const j = (await r.json()) as { mode: "demo" | "live"; user?: SessionInfo | null; mfaPending?: boolean };
+        m = j.mode === "live" ? "live" : "demo";
+        if (m === "live" && j.user && !j.mfaPending) {
+          setSession(j.user);
+          await refreshAccount();
+        }
+      } catch {
+        m = "demo";
+      }
+      if (m === "demo") {
+        try {
+          const raw = localStorage.getItem(KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw) as Account;
+            if (parsed.version === 2) setAccount(parsed);
+          }
+        } catch {
+          /* حساب نمایشی پیش‌فرض */
+        }
+      }
+      setMode(m);
+      setReady(true);
+    })();
+  }, [refreshAccount]);
 
   useEffect(() => {
     if (!ready) return;
     try {
-      localStorage.setItem(KEY, JSON.stringify(account));
+      if (mode === "demo") localStorage.setItem(KEY, JSON.stringify(account));
+      else localStorage.setItem(KEY + ".watch", JSON.stringify(account.watchlist));
     } catch {
       /* مرورگر خصوصی */
     }
-  }, [account, ready]);
+  }, [account, ready, mode]);
 
   const refreshMarket = useCallback(() => {
     setMarketLoading(true);
@@ -318,6 +390,39 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  const act = useCallback(
+    async (action: string, payload: Record<string, unknown> = {}): Promise<ActResult> => {
+      if (mode === "live") {
+        try {
+          const r = await fetch("/api/account", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ action, ...payload }),
+          });
+          const j = (await r.json().catch(() => ({}))) as { error?: string; account?: Account } & Record<string, unknown>;
+          if (!r.ok) return { ok: false, error: j.error ?? `http_${r.status}` };
+          if (j.account) setAccount((prev) => ({ ...(j.account as Account), watchlist: prev.watchlist }));
+          return { ok: true, data: j };
+        } catch {
+          return { ok: false, error: "network" };
+        }
+      }
+      const { next, result } = demoAct(action, payload, accountRef.current);
+      if (next !== accountRef.current) {
+        accountRef.current = next;
+        setAccount(next);
+      }
+      return result;
+    },
+    [mode]
+  );
+
+  const logout = useCallback(async () => {
+    await fetch("/api/auth/session", { method: "DELETE" }).catch(() => undefined);
+    setSession(null);
+    window.location.href = "/login";
+  }, []);
+
   const reset = useCallback(() => {
     const fresh = seedAccount();
     setAccount(fresh);
@@ -334,8 +439,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const value = useMemo<StoreValue>(
-    () => ({ ready, account, market, marketLoading, refreshMarket, update, log, reset, closePosition, toast, toasts, theme, setTheme }),
-    [ready, account, market, marketLoading, refreshMarket, update, log, reset, closePosition, toast, toasts, theme, setTheme]
+    () => ({ ready, mode, session, act, refreshAccount, logout, account, market, marketLoading, refreshMarket, update, log, reset, closePosition, toast, toasts, theme, setTheme }),
+    [ready, mode, session, act, refreshAccount, logout, account, market, marketLoading, refreshMarket, update, log, reset, closePosition, toast, toasts, theme, setTheme]
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
@@ -347,3 +452,74 @@ export function useStore(): StoreValue {
 }
 
 export { uid };
+
+/* ───────────── حالت نمایشی: همان عملیات سرور، محلی ───────────── */
+function demoAct(action: string, p: Record<string, unknown>, a: Account): { next: Account; result: ActResult } {
+  const now = Date.now();
+  const logItem = (tone: ActivityItem["tone"], title: string, body: string): ActivityItem => ({ id: uid(), at: now, tone, title, body });
+  let result: ActResult = { ok: true };
+  const next = ((): Account => {
+    switch (action) {
+      case "addExchange": {
+        const conn = p.conn as ExchangeConn;
+        if (a.exchanges.some((e) => e.exchange === conn.exchange)) {
+          result = { ok: false, error: "exchange_exists" };
+          return a;
+        }
+        return { ...a, exchanges: [...a.exchanges, { ...conn, verified: true }], activity: [logItem("brand", `${conn.exchange} متصل شد`, `${conn.label} • برداشت بسته`), ...a.activity] };
+      }
+      case "removeExchange":
+        return {
+          ...a,
+          exchanges: a.exchanges.filter((x) => x.id !== p.id),
+          subs: a.subs.map((s) => (s.exchangeId === p.id ? { ...s, status: "STOPPED" as SubStatus } : s)),
+        };
+      case "createSub": {
+        const sub = p.sub as Subscription;
+        if (a.fuel < 10) {
+          result = { ok: false, error: "low_fuel" };
+          return a;
+        }
+        return { ...a, subs: [sub, ...a.subs], activity: [logItem("brand", `ربات فعال شد: ${sub.name}`, `تخصیص ${sub.allocationPct}٪ • توقف روزانه ${sub.dailyStopPct}٪`), ...a.activity] };
+      }
+      case "updateSub": {
+        const { id, ...rest } = p as { id: string } & Partial<Subscription>;
+        if (rest.status === "ACTIVE" && a.fuel <= 0) {
+          result = { ok: false, error: "low_fuel" };
+          return a;
+        }
+        return { ...a, subs: a.subs.map((s) => (s.id === id ? { ...s, ...rest } : s)) };
+      }
+      case "saveStrategy": {
+        const st = p.strategy as SavedStrategy;
+        result = { ok: true, data: { id: st.id } };
+        return { ...a, strategies: [st, ...a.strategies] };
+      }
+      case "deleteStrategy":
+        if (a.subs.some((s) => s.strategyId === p.id && s.status !== "STOPPED")) {
+          result = { ok: false, error: "strategy_in_use" };
+          return a;
+        }
+        return { ...a, strategies: a.strategies.filter((x) => x.id !== p.id), activeStrategyId: a.activeStrategyId === p.id ? undefined : a.activeStrategyId };
+      case "telegramPrefs":
+        return { ...a, telegram: { ...a.telegram, prefs: { ...a.telegram.prefs, ...(p.prefs as object) } } };
+      case "telegramUnlink":
+        return { ...a, telegram: { ...a.telegram, linked: false, username: undefined, token: uid() + uid() } };
+      case "settings":
+        return {
+          ...a,
+          name: typeof p.fullName === "string" && p.fullName.trim() ? p.fullName.trim() : a.name,
+          defaultHorizon: (p.defaultHorizon as Horizon) ?? a.defaultHorizon,
+        };
+      case "panic":
+        return {
+          ...a,
+          subs: p.pauseBots === false ? a.subs : a.subs.map((s) => (s.status === "ACTIVE" ? { ...s, status: "PAUSED_RISK" as SubStatus } : s)),
+        };
+      default:
+        result = { ok: false, error: "unknown_action" };
+        return a;
+    }
+  })();
+  return { next, result };
+}

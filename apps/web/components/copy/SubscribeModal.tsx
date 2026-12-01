@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Fuel, Gauge as GaugeIcon, Lock, Percent, Plug, ShieldCheck, Siren } from "lucide-react";
-import { uid, useStore, type Subscription } from "../../lib/store";
+import { ERROR_FA, uid, useStore, type Subscription } from "../../lib/store";
 import { EXCHANGES, type Master } from "../../lib/masters";
 import { FEE_RATES, MIN_DEPOSIT_USDT, proportionalMargin } from "../../lib/fees";
 import { faNum, fmtPct, fmtUsd } from "../../lib/format";
@@ -20,7 +20,7 @@ export function SubscribeModal({
   master?: Master;
   strategyId?: string;
 }) {
-  const { account, update, log, toast } = useStore();
+  const { account, act, toast, mode } = useStore();
   const isAuto = !master;
   const strategies = account.strategies;
   const [stratId, setStratId] = useState<string>(strategyId ?? "default");
@@ -51,9 +51,11 @@ export function SubscribeModal({
     return `Auto-Bot • ${strategies.find((s) => s.id === stratId)?.name ?? "استراتژی شخصی"}`;
   }, [master, stratId, strategies]);
 
-  const canSubmit = !!ex && ex.isSubAccount && ack && fuelOk;
+  const verified = !ex || ex.verified !== false;
+  const canSubmit = !!ex && ex.isSubAccount && verified && ack && fuelOk;
+  const [busy, setBusy] = useState(false);
 
-  const submit = () => {
+  const submit = async () => {
     if (!ex) return;
     const sub: Subscription = {
       id: uid(),
@@ -74,9 +76,14 @@ export function SubscribeModal({
       feesPaid: 0,
       createdAt: Date.now(),
     };
-    update((a) => ({ ...a, subs: [sub, ...a.subs] }));
-    log({ tone: "brand", title: `ربات فعال شد: ${strategyName}`, body: `${EXCHANGES[ex.exchange].name} • ${market === "SPOT" ? "اسپات" : "فیوچرز"} • سقف تخصیص ${faNum(alloc)}٪ • توقف روزانه ${faNum(dailyStop)}٪` });
-    toast("ربات فعال شد. از سیگنال بعدی اجرا می‌شود.");
+    setBusy(true);
+    const r = await act("createSub", { sub, ...sub });
+    setBusy(false);
+    if (!r.ok) {
+      toast(ERROR_FA[r.error ?? ""] ?? "فعال‌سازی انجام نشد", "err");
+      return;
+    }
+    toast(mode === "live" ? "ربات فعال شد. execution-engine از سیگنال بعدی اجرا می‌کند." : "ربات فعال شد. از سیگنال بعدی اجرا می‌شود.");
     setAck(false);
     onClose();
   };
@@ -149,6 +156,11 @@ export function SubscribeModal({
             </div>
           </div>
 
+          {ex && !verified && (
+            <Notice tone="warn" icon={<AlertTriangle size={15} />}>
+              کلید این صرافی هنوز در صف بررسی امنیتی است. بعد از تأیید نبود مجوز برداشت، می‌توانید ربات را فعال کنید.
+            </Notice>
+          )}
           {ex && !ex.isSubAccount && (
             <Notice tone="short" icon={<AlertTriangle size={15} />}>
               این کلید مال حساب اصلی است. کپی‌ترید فقط روی ساب‌اکانت اختصاصی فعال می‌شود؛ وگرنه معامله دستی شما روی همان نماد با پوزیشن ربات قاطی می‌شود و سود و کارمزد قابل تفکیک نیست.
@@ -248,7 +260,7 @@ export function SubscribeModal({
             <Button variant="ghost" onClick={onClose}>
               انصراف
             </Button>
-            <Button disabled={!canSubmit} onClick={submit}>
+            <Button disabled={!canSubmit || busy} onClick={submit}>
               {isAuto ? "فعال‌سازی ربات" : "شروع کپی"}
             </Button>
           </div>

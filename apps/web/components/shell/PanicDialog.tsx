@@ -13,18 +13,23 @@ import { faNum } from "../../lib/format";
  * در محصول، این درخواست به صف اولویت‌بالای panic در execution-engine می‌رود.
  */
 export function PanicDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { account, closePosition, update, log, toast } = useStore();
+  const { account, closePosition, act, mode, log, toast } = useStore();
   const prices = usePriceMap();
   const [pauseBots, setPauseBots] = useState(true);
   const [confirm, setConfirm] = useState("");
   const n = account.positions.length;
   const ready = confirm.trim() === "بستن";
 
-  const run = () => {
-    account.positions.forEach((p) => closePosition(p.id, prices[p.symbol] ?? p.entry, "Panic Close"));
-    if (pauseBots) {
-      update((a) => ({ ...a, subs: a.subs.map((s) => (s.status === "ACTIVE" ? { ...s, status: "PAUSED_RISK" } : s)) }));
+  const run = async () => {
+    if (mode === "live") {
+      const r = await act("panic", { pauseBots });
+      toast(r.ok ? "دستور توقف اضطراری با بالاترین اولویت ثبت شد؛ نتیجه هر نماد در رویدادها می‌آید." : "ثبت نشد؛ دوباره تلاش کنید.", r.ok ? "ok" : "err");
+      setConfirm("");
+      onClose();
+      return;
     }
+    account.positions.forEach((p) => closePosition(p.id, prices[p.symbol] ?? p.entry, "Panic Close"));
+    await act("panic", { pauseBots });
     log({
       tone: "short",
       title: "توقف اضطراری اجرا شد",

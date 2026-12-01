@@ -50,13 +50,18 @@ const MOBILE = [
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { account, market, marketLoading, refreshMarket, theme, setTheme, update, ready } = useStore();
+  const { account, market, marketLoading, refreshMarket, theme, setTheme, update, ready, mode, session } = useStore();
+
+  // حالت زنده بدون نشست: به صفحه ورود
+  useEffect(() => {
+    if (ready && mode === "live" && !session) window.location.href = "/login";
+  }, [ready, mode, session]);
   const coins = useCoins();
   const [panic, setPanic] = useState(false);
 
   // پوزیشن‌های نمونه بدون قیمت ورود: یک بار با قیمت فعلی و سطوح موتور تحلیل مقداردهی می‌شوند.
   useEffect(() => {
-    if (!ready || marketLoading) return;
+    if (!ready || marketLoading || mode !== "demo") return;
     if (!account.positions.some((p) => p.entry === 0)) return;
     update((a) => ({
       ...a,
@@ -178,7 +183,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="mx-auto max-w-[1400px] px-4 pb-28 pt-5 sm:px-6 lg:pb-12">
-        {ready ? (
+        {ready && !(mode === "live" && !session) ? (
           children
         ) : (
           <div className="space-y-4" aria-busy="true">

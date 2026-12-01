@@ -9,6 +9,8 @@ ALTER TABLE users
     -- آخرین گام زمانی TOTP مصرف‌شده؛ جلوی استفاده دوباره از همان کد را می‌گیرد
     ADD COLUMN IF NOT EXISTS totp_last_step BIGINT NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS failed_logins INT NOT NULL DEFAULT 0,
+    -- شمارنده جدا برای کد TOTP؛ با ورود موفق رمز صفر نمی‌شود تا حدس کد بی‌نهایت نشود
+    ADD COLUMN IF NOT EXISTS totp_failures INT NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS locked_until TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS default_horizon VARCHAR(20) NOT NULL DEFAULT 'SHORT_TERM',
     ADD COLUMN IF NOT EXISTS pro_until TIMESTAMPTZ;
@@ -63,9 +65,25 @@ CREATE TABLE IF NOT EXISTS panic_requests (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     pause_bots BOOLEAN NOT NULL DEFAULT TRUE,
+    -- NULL = همه پوزیشن‌ها؛ در غیر این صورت فقط همین معامله (بستن دستی یک پوزیشن از وب)
+    symbol VARCHAR(40),
+    trade_id UUID REFERENCES trades_ledger(id),
     source VARCHAR(10) NOT NULL CHECK (source IN ('WEB', 'TELEGRAM')),
     status VARCHAR(12) NOT NULL DEFAULT 'QUEUED' CHECK (status IN ('QUEUED', 'RUNNING', 'DONE', 'PARTIAL', 'FAILED')),
     result JSONB,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     finished_at TIMESTAMPTZ
+);
+
+-- تنظیمات اعلان تلگرام که در وب انتخاب می‌شوند
+ALTER TABLE telegram_links
+    ADD COLUMN IF NOT EXISTS prefs JSONB NOT NULL DEFAULT '{"signals": true, "trades": true, "risk": true, "daily": false}';
+
+-- برداشت‌های غیرکارمزدی از Fuel (اشتراک Pro)؛ کارمزد عملکرد در fee_ledger است
+CREATE TABLE IF NOT EXISTS fuel_charges (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    kind VARCHAR(10) NOT NULL CHECK (kind IN ('PRO')),
+    amount_usdt NUMERIC(20,6) NOT NULL CHECK (amount_usdt > 0),
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

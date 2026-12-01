@@ -9,7 +9,7 @@ import { Badge, Button, Card, Modal, Notice, NumberField, PageHeader, Segmented 
 import { LineChart } from "../../../components/charts/charts";
 
 export function Wallet() {
-  const { account, update, log, toast } = useStore();
+  const { account, update, act, mode, log, toast } = useStore();
   const [depOpen, setDepOpen] = useState(false);
   const [net, setNet] = useState<"TRC20" | "BEP20">("TRC20");
   const [amount, setAmount] = useState("50");
@@ -42,7 +42,12 @@ export function Wallet() {
     setDepOpen(false);
   };
 
-  const buyPro = () => {
+  const buyPro = async () => {
+    if (mode === "live") {
+      const r = await act("buyPro");
+      toast(r.ok ? "اشتراک Pro فعال شد" : "موجودی Fuel برای اشتراک Pro کافی نیست", r.ok ? "ok" : "warn");
+      return;
+    }
     if (account.fuel < PRO_PRICE_USDT) {
       toast("موجودی Fuel برای اشتراک Pro کافی نیست", "warn");
       return;
@@ -270,7 +275,7 @@ export function Wallet() {
             ]}
           />
           <div className="rounded-2xl border border-dashed border-warn/50 bg-warn/5 p-4 text-center text-xs leading-6">
-            <div className="font-bold text-warn">حالت نمایشی — آدرس واقعی ساخته نمی‌شود</div>
+            <div className="font-bold text-warn">{mode === "live" ? "سرویس آدرس واریز هنوز راه‌اندازی نشده" : "حالت نمایشی — آدرس واقعی ساخته نمی‌شود"}</div>
             <p className="mt-1 text-muted">
               در نسخه عملیاتی برای هر کاربر یک آدرس اختصاصی {net} از کلید عمومی (xpub) مشتق می‌شود و هیچ کلید خصوصی روی سرور نیست. به هیچ آدرسی در این صفحه پول نفرستید.
             </p>
@@ -281,9 +286,11 @@ export function Wallet() {
             <li>• اعتبار بعد از {net === "TRC20" ? "۲۰" : "۱۵"} تأیید بلاک اضافه می‌شود. هر تراکنش فقط یک بار حساب می‌شود.</li>
             <li>• حداقل واریز {faNum(MIN_DEPOSIT_USDT)} USDT.</li>
           </ul>
-          <Button className="w-full" onClick={deposit}>
-            شبیه‌سازی واریز تأییدشده
-          </Button>
+          {mode !== "live" && (
+            <Button className="w-full" onClick={deposit}>
+              شبیه‌سازی واریز تأییدشده
+            </Button>
+          )}
         </div>
       </Modal>
     </div>

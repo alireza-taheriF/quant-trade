@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { FileText, Moon, RotateCcw, Shield, Sun, User } from "lucide-react";
+import { FileText, LogOut, Moon, RotateCcw, Shield, Sun, User } from "lucide-react";
+import { TwoFactor } from "./TwoFactor";
 import { useStore } from "../../../lib/store";
 import { fmtDate } from "../../../lib/format";
 import { Badge, Button, Card, Modal, PageHeader, Segmented } from "../../../components/ui/primitives";
 
 export function Settings() {
-  const { account, update, reset, theme, setTheme, toast } = useStore();
+  const { account, act, reset, theme, setTheme, toast, mode, session, logout } = useStore();
   const [name, setName] = useState(account.name);
   const [confirm, setConfirm] = useState(false);
 
@@ -23,9 +24,9 @@ export function Settings() {
               <input className="input" value={name} onChange={(e) => setName(e.target.value)} />
               <Button
                 variant="secondary"
-                onClick={() => {
-                  update((a) => ({ ...a, name: name.trim() || a.name }));
-                  toast("ذخیره شد");
+                onClick={async () => {
+                  const r = await act("settings", { fullName: name });
+                  toast(r.ok ? "ذخیره شد" : "ذخیره نشد", r.ok ? "ok" : "err");
                 }}
               >
                 ذخیره
@@ -62,7 +63,7 @@ export function Settings() {
             <label className="label">افق پیش‌فرض سیگنال‌ها</label>
             <Segmented
               value={account.defaultHorizon}
-              onChange={(v) => update((a) => ({ ...a, defaultHorizon: v }))}
+              onChange={(v) => void act("settings", { defaultHorizon: v })}
               options={[
                 { value: "SHORT_TERM", label: "نوسان‌گیری" },
                 { value: "LONG_TERM", label: "بلندمدت" },
@@ -71,6 +72,8 @@ export function Settings() {
           </div>
         </div>
       </Card>
+
+      {mode === "live" && session && <TwoFactor enabled={session.totpEnabled} />}
 
       <Card title={<span className="flex items-center gap-2"><Shield size={16} /> امنیت</span>}>
         <ul className="space-y-2 text-xs leading-6 text-muted">
@@ -87,11 +90,19 @@ export function Settings() {
         </p>
       </Card>
 
-      <Card title="حساب نمایشی" subtitle="همه داده‌های این حساب فقط در مرورگر شما ذخیره شده‌اند.">
-        <Button variant="outline" onClick={() => setConfirm(true)}>
-          <RotateCcw size={15} /> بازنشانی حساب نمایشی
-        </Button>
-      </Card>
+      {mode === "live" ? (
+        <Card title="خروج" subtitle={session?.email}>
+          <Button variant="outline" onClick={() => void logout()}>
+            <LogOut size={15} /> خروج از حساب
+          </Button>
+        </Card>
+      ) : (
+        <Card title="حساب نمایشی" subtitle="همه داده‌های این حساب فقط در مرورگر شما ذخیره شده‌اند.">
+          <Button variant="outline" onClick={() => setConfirm(true)}>
+            <RotateCcw size={15} /> بازنشانی حساب نمایشی
+          </Button>
+        </Card>
+      )}
 
       <Modal
         open={confirm}

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Check, CheckCircle2, KeyRound, Loader2, Lock, Plug, ShieldCheck, ShieldX, Trash2, XCircle } from "lucide-react";
-import { uid, useStore } from "../../../lib/store";
+import { ERROR_FA, uid, useStore } from "../../../lib/store";
 import { EXCHANGES, type ExchangeId } from "../../../lib/masters";
 import { cx, faNum, fmtDate, fmtUsd } from "../../../lib/format";
 import { Badge, Button, Card, Empty, Modal, Notice, PageHeader, Switch } from "../../../components/ui/primitives";
@@ -10,7 +10,7 @@ import { Badge, Button, Card, Empty, Modal, Notice, PageHeader, Switch } from ".
 type Check = { label: string; state: "wait" | "ok" | "fail"; note?: string };
 
 export function Exchanges() {
-  const { account, update, log, toast } = useStore();
+  const { account, act, mode, toast } = useStore();
   const [open, setOpen] = useState(false);
   const [remove, setRemove] = useState<string | null>(null);
 
@@ -67,7 +67,11 @@ export function Exchanges() {
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     <Badge tone="long"><Check size={11} /> خواندن + معامله</Badge>
-                    <Badge tone="long"><ShieldX size={11} /> برداشت بسته</Badge>
+                    {e.verified === false ? (
+                      <Badge tone="warn"><Loader2 size={11} className="animate-spin" /> در صف بررسی امنیتی</Badge>
+                    ) : (
+                      <Badge tone="long"><ShieldX size={11} /> برداشت بسته</Badge>
+                    )}
                     {e.isSubAccount ? <Badge tone="long">ساب‌اکانت</Badge> : <Badge tone="short">حساب اصلی</Badge>}
                     {e.ipWhitelist ? <Badge tone="long">IP محدود</Badge> : <Badge tone="warn">بدون محدودیت IP</Badge>}
                   </div>
@@ -92,10 +96,15 @@ export function Exchanges() {
       <ConnectWizard
         open={open}
         onClose={() => setOpen(false)}
-        onDone={(conn) => {
-          update((a) => ({ ...a, exchanges: [...a.exchanges, conn] }));
-          log({ tone: "brand", title: `${EXCHANGES[conn.exchange].name} متصل شد`, body: `${conn.label} • برداشت بسته • ${conn.isSubAccount ? "ساب‌اکانت" : "حساب اصلی"}` });
-          toast("صرافی متصل شد");
+        live={mode === "live"}
+        onDone={async (conn, raw) => {
+          const r = await act("addExchange", { conn, ...raw, exchange: conn.exchange, label: conn.label, isSubAccount: conn.isSubAccount, ipWhitelisted: conn.ipWhitelist });
+          if (!r.ok) {
+            toast(ERROR_FA[r.error ?? ""] ?? "ثبت کلید انجام نشد", "err");
+            return false;
+          }
+          toast(mode === "live" ? "کلید رمز و ذخیره شد؛ بعد از تأیید امنیتی فعال می‌شود." : "صرافی متصل شد");
+          return true;
         }}
       />
 
@@ -110,12 +119,8 @@ export function Exchanges() {
             </Button>
             <Button
               variant="danger"
-              onClick={() => {
-                update((a) => ({
-                  ...a,
-                  exchanges: a.exchanges.filter((x) => x.id !== remove),
-                  subs: a.subs.map((s) => (s.exchangeId === remove ? { ...s, status: "STOPPED" } : s)),
-                }));
+              onClick={async () => {
+                await act("removeExchange", { id: remove });
                 setRemove(null);
                 toast("اتصال حذف شد و ربات‌های آن متوقف شدند", "warn");
               }}
@@ -133,7 +138,17 @@ export function Exchanges() {
   );
 }
 
-function ConnectWizard({ open, onClose, onDone }: { open: boolean; onClose: () => void; onDone: (c: import("../../../lib/store").ExchangeConn) => void }) {
+function ConnectWizard({
+  open,
+  onClose,
+  onDone,
+  live,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onDone: (c: import("../../../lib/store").ExchangeConn, raw: { apiKey: string; secret: string }) => Promise<boolean>;
+  live: boolean;
+}) {
   const [step, setStep] = useState(0);
   const [ex, setEx] = useState<ExchangeId>("COINEX");
   const [label, setLabel] = useState("ساب‌اکانت کپی");
@@ -156,6 +171,11 @@ function ConnectWizard({ open, onClose, onDone }: { open: boolean; onClose: () =
 
   const verify = () => {
     setStep(2);
+    if (live) {
+      // در حالت زنده بررسی واقعی را execution-engine با probe صرافی انجام می‌دهد، نه مرورگر
+      setChecks([{ label: "کلید رمز و ذخیره می‌شود؛ بررسی مجوز برداشت در سرور انجام و نتیجه در همین صفحه نمایش داده می‌شود", state: "ok" }]);
+      return;
+    }
     const list: Check[] = [
       { label: "اتصال و اعتبار امضا", state: "wait" },
       { label: "مجوز معامله (Spot / Futures)", state: "wait" },
@@ -256,13 +276,16 @@ function ConnectWizard({ open, onClose, onDone }: { open: boolean; onClose: () =
               <span>دسترسی کلید به IP سرور پلتفرم محدود شده</span>
               <Switch checked={ip} onChange={setIp} label="IP" />
             </label>
-            <label className="flex items-center justify-between rounded-xl border border-dashed border-line p-3 text-xs text-muted">
-              <span>شبیه‌سازی: این کلید مجوز برداشت دارد</span>
-              <Switch checked={withdrawTicked} onChange={setWithdrawTicked} label="مجوز برداشت" />
-            </label>
+            {!live && (
+              <label className="flex items-center justify-between rounded-xl border border-dashed border-line p-3 text-xs text-muted">
+                <span>شبیه‌سازی: این کلید مجوز برداشت دارد</span>
+                <Switch checked={withdrawTicked} onChange={setWithdrawTicked} label="مجوز برداشت" />
+              </label>
+            )}
           </div>
           <Notice tone="info" icon={<Lock size={14} />}>
-            کلید مستقیم با HTTPS به سرور می‌رود، همان‌جا رمز می‌شود و دیگر هیچ‌وقت نمایش داده نمی‌شود. در این نسخه نمایشی کلید ذخیره نمی‌شود و فقط چهار نویسه اول و آخرش نگه داشته می‌شود.
+            کلید مستقیم با HTTPS به سرور می‌رود، همان‌جا با AES-256-GCM رمز می‌شود و دیگر هیچ‌وقت نمایش داده نمی‌شود.
+            {!live && " در حالت نمایشی کلید ذخیره نمی‌شود و فقط چهار نویسه اول و آخرش نگه داشته می‌شود."}
           </Notice>
           <div className="flex justify-between">
             <Button variant="ghost" onClick={() => setStep(0)}>
@@ -303,9 +326,9 @@ function ConnectWizard({ open, onClose, onDone }: { open: boolean; onClose: () =
             </Button>
             <Button
               disabled={!allOk}
-              onClick={() => {
+              onClick={async () => {
                 const k = key.trim();
-                onDone({
+                const ok = await onDone({
                   id: uid(),
                   exchange: ex,
                   label: label.trim() || meta.name,
@@ -314,8 +337,8 @@ function ConnectWizard({ open, onClose, onDone }: { open: boolean; onClose: () =
                   ipWhitelist: ip,
                   balanceUsdt: Math.round(500 + Math.random() * 2500),
                   connectedAt: Date.now(),
-                });
-                onClose();
+                }, { apiKey: k, secret: secret.trim() });
+                if (ok) onClose();
               }}
             >
               {failed ? "رد شد" : allOk ? (

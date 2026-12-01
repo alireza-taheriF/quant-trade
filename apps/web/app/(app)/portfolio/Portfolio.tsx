@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Bot, Briefcase, Pause, Play, Settings2, Square, Users, X } from "lucide-react";
-import { positionPnl, useStore, type Subscription, type SubStatus } from "../../../lib/store";
+import { ERROR_FA, positionPnl, useStore, type Subscription, type SubStatus } from "../../../lib/store";
 import { usePriceMap } from "../../../lib/hooks";
 import { EXCHANGES } from "../../../lib/masters";
 import { FEE_RATES } from "../../../lib/fees";
@@ -19,7 +19,7 @@ const STATUS: Record<SubStatus, { label: string; tone: Tone }> = {
 };
 
 export function Portfolio() {
-  const { account, update, closePosition, log, toast } = useStore();
+  const { account, act, mode, closePosition, toast } = useStore();
   const prices = usePriceMap();
   const [edit, setEdit] = useState<Subscription | null>(null);
   const [closing, setClosing] = useState<string | null>(null);
@@ -28,10 +28,10 @@ export function Portfolio() {
   const margin = account.positions.reduce((s, p) => s + p.marginUsd, 0);
   const fees = account.subs.reduce((s, x) => s + x.feesPaid, 0);
 
-  const setStatus = (id: string, status: SubStatus) => {
-    update((a) => ({ ...a, subs: a.subs.map((s) => (s.id === id ? { ...s, status } : s)) }));
-    const sub = account.subs.find((s) => s.id === id);
-    log({ tone: status === "ACTIVE" ? "long" : "warn", title: `${sub?.name}: ${STATUS[status].label}`, body: status === "STOPPED" ? "اشتراک پایان یافت؛ پوزیشن‌های باز آن را جدا مدیریت کنید." : "تغییر وضعیت ربات" });
+  const setStatus = async (id: string, status: SubStatus) => {
+    const r = await act("updateSub", { id, status });
+    if (!r.ok) toast(ERROR_FA[r.error ?? ""] ?? "تغییر وضعیت انجام نشد", "err");
+    else toast(`وضعیت ربات: ${STATUS[status].label}`);
   };
 
   const live = account.subs.filter((s) => s.status !== "STOPPED");
@@ -223,11 +223,16 @@ export function Portfolio() {
             </Button>
             <Button
               variant="danger"
-              onClick={() => {
+              onClick={async () => {
                 const p = account.positions.find((x) => x.id === closing);
                 if (p) {
-                  closePosition(p.id, prices[p.symbol] ?? p.entry, "بستن دستی از داشبورد");
-                  toast(`${p.symbol} بسته شد`);
+                  if (mode === "live") {
+                    const r = await act("closePosition", { id: p.id });
+                    toast(r.ok ? `دستور بستن ${p.symbol} به موتور اجرا رفت` : ERROR_FA[r.error ?? ""] ?? "ارسال نشد", r.ok ? "ok" : "err");
+                  } else {
+                    closePosition(p.id, prices[p.symbol] ?? p.entry, "بستن دستی از داشبورد");
+                    toast(`${p.symbol} بسته شد`);
+                  }
                 }
                 setClosing(null);
               }}
@@ -248,7 +253,7 @@ export function Portfolio() {
 }
 
 function EditSub({ sub, onClose }: { sub: Subscription | null; onClose: () => void }) {
-  const { update, toast } = useStore();
+  const { act, toast } = useStore();
   const [alloc, setAlloc] = useState(sub?.allocationPct ?? 25);
   const [stop, setStop] = useState(sub?.dailyStopPct ?? 5);
   const [slip, setSlip] = useState(sub?.maxSlippagePct ?? 0.5);
@@ -268,11 +273,11 @@ function EditSub({ sub, onClose }: { sub: Subscription | null; onClose: () => vo
       title={`قفل‌های ریسک — ${sub?.name ?? ""}`}
       footer={
         <Button
-          onClick={() => {
+          onClick={async () => {
             if (!sub) return;
-            update((a) => ({ ...a, subs: a.subs.map((s) => (s.id === sub.id ? { ...s, allocationPct: alloc, dailyStopPct: stop, maxSlippagePct: slip, maxLeverage: lev } : s)) }));
-            toast("تنظیمات ذخیره شد");
-            onClose();
+            const r = await act("updateSub", { id: sub.id, allocationPct: alloc, dailyStopPct: stop, maxSlippagePct: slip, maxLeverage: lev });
+            toast(r.ok ? "تنظیمات ذخیره شد" : ERROR_FA[r.error ?? ""] ?? "ذخیره نشد", r.ok ? "ok" : "err");
+            if (r.ok) onClose();
           }}
         >
           ذخیره

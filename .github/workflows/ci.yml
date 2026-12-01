@@ -63,4 +63,4 @@ jobs:
       - uses: actions/checkout@v4
       - name: schema + settlement tests
         working-directory: database
-        run: psql -v ON_ERROR_STOP=1 -f schema.sql -f settlement.sql -f tests/settlement_test.sql
+        run: psql -v ON_ERROR_STOP=1 -f schema.sql -f settlement.sql -f auth.sql -f tests/settlement_test.sql

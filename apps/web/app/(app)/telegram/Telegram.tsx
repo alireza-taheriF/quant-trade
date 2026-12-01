@@ -10,14 +10,15 @@ import { Badge, Button, Card, Notice, PageHeader, Slider, Switch } from "../../.
 const BOT = process.env.NEXT_PUBLIC_TELEGRAM_BOT || "QuantTradeBot";
 
 export function Telegram() {
-  const { account, update, toast, log } = useStore();
+  const { account, update, act, mode, toast, log } = useStore();
   const tg = account.telegram;
   const analyses = useAnalyses("SHORT_TERM");
   const sample = useMemo(() => analyses.filter((a) => a.signal.actionable).sort((a, b) => b.signal.confidence - a.signal.confidence)[0], [analyses]);
   const link = `https://t.me/${BOT}?start=${tg.token}`;
 
-  const setPref = <K extends keyof typeof tg.prefs>(k: K, v: (typeof tg.prefs)[K]) =>
-    update((a) => ({ ...a, telegram: { ...a.telegram, prefs: { ...a.telegram.prefs, [k]: v } } }));
+  const setPref = <K extends keyof typeof tg.prefs>(k: K, v: (typeof tg.prefs)[K]) => {
+    void act("telegramPrefs", { prefs: { ...tg.prefs, [k]: v } });
+  };
 
   return (
     <div className="space-y-4">
@@ -38,8 +39,8 @@ export function Telegram() {
                 </p>
                 <Button
                   variant="outline"
-                  onClick={() => {
-                    update((a) => ({ ...a, telegram: { ...a.telegram, linked: false, username: undefined, token: Math.random().toString(36).slice(2, 18) } }));
+                  onClick={async () => {
+                    await act("telegramUnlink");
                     toast("اتصال تلگرام قطع شد", "warn");
                   }}
                 >
@@ -69,7 +70,7 @@ export function Telegram() {
                   >
                     <Copy size={15} /> کپی دستور
                   </Button>
-                  <Button
+                  {mode !== "live" && <Button
                     variant="ghost"
                     onClick={() => {
                       update((a) => ({ ...a, telegram: { ...a.telegram, linked: true, username: "demo_trader" } }));
@@ -78,7 +79,7 @@ export function Telegram() {
                     }}
                   >
                     شبیه‌سازی اتصال
-                  </Button>
+                  </Button>}
                 </div>
                 <div className="num rounded-xl bg-surface-2 px-3 py-2 text-xs text-muted" dir="ltr">
                   /start {tg.token}

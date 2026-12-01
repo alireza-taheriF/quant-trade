@@ -41,7 +41,7 @@ export function Studio() {
   const params = useSearchParams();
   const router = useRouter();
   const coins = useCoins();
-  const { account, update, toast } = useStore();
+  const { account, update, act, toast } = useStore();
   const [symbol, setSymbol] = useState((params.get("symbol") ?? "BTC").toUpperCase());
   const [horizon, setHorizon] = useState<Horizon>((params.get("h") as Horizon) || "SHORT_TERM");
   const [weights, setWeights] = useState<Weights>(DEFAULT_WEIGHTS[horizon]);
@@ -89,30 +89,29 @@ export function Studio() {
     setAllowShort(h === "SHORT_TERM");
   };
 
-  const save = (activate: boolean) => {
+  const save = async (activate: boolean) => {
     if (!report || !norm) return;
-    const id = uid();
     const finalName = name.trim() || `استراتژی ${faNum(account.strategies.length + 1)}`;
-    update((a) => ({
-      ...a,
-      strategies: [
-        {
-          id,
-          name: finalName,
-          horizon,
-          weights,
-          entry,
-          exit,
-          allowShort,
-          createdAt: Date.now(),
-          returnPct: report.totalReturnPct,
-          winRate: report.winRatePct,
-          maxDd: report.maxDrawdownPct,
-        },
-        ...a.strategies,
-      ],
-      activeStrategyId: activate ? id : a.activeStrategyId,
-    }));
+    const strategy = {
+      id: uid(),
+      name: finalName,
+      horizon,
+      weights,
+      entry,
+      exit,
+      allowShort,
+      createdAt: Date.now(),
+      returnPct: report.totalReturnPct,
+      winRate: report.winRatePct,
+      maxDd: report.maxDrawdownPct,
+    };
+    const r = await act("saveStrategy", { strategy, ...strategy });
+    if (!r.ok) {
+      toast("ذخیره نشد", "err");
+      return;
+    }
+    const id = (r.data?.id as string) ?? strategy.id;
+    if (activate) update((a) => ({ ...a, activeStrategyId: id }));
     setSaveOpen(false);
     setName("");
     toast(activate ? "استراتژی ذخیره شد؛ Auto-Bot را با آن راه بیندازید" : "استراتژی ذخیره شد");
@@ -365,7 +364,10 @@ export function Studio() {
                     <button
                       className="rounded-lg p-1.5 text-muted hover:bg-short/10 hover:text-short"
                       aria-label="حذف"
-                      onClick={() => update((a) => ({ ...a, strategies: a.strategies.filter((x) => x.id !== st.id), activeStrategyId: a.activeStrategyId === st.id ? undefined : a.activeStrategyId }))}
+                      onClick={async () => {
+                        const r = await act("deleteStrategy", { id: st.id });
+                        if (!r.ok) toast(r.error === "strategy_in_use" ? "این استراتژی در یک ربات فعال استفاده می‌شود" : "حذف نشد", "err");
+                      }}
                     >
                       <Trash2 size={15} />
                     </button>
