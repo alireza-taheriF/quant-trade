@@ -2,6 +2,7 @@ import { Bot, InlineKeyboard } from "grammy";
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
 const QUANT_API_URL = process.env.QUANT_API_URL || "http://localhost:8000";
+const QUANT_API_KEY = process.env.QUANT_API_KEY || "";
 
 export interface SignalCardData {
   symbol: string;
@@ -69,7 +70,7 @@ export function createTelegramBot(token: string = BOT_TOKEN) {
     try {
       const resp = await fetch(`${QUANT_API_URL}/api/v1/analyze`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-API-Key": QUANT_API_KEY },
         body: JSON.stringify({
           symbol: "BTC",
           current_price: 92400,

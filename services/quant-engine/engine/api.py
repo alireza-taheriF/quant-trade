@@ -1,5 +1,8 @@
+import hmac
+import os
 from typing import List, Literal, Optional
-from fastapi import FastAPI
+
+from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from engine.formula import (
@@ -10,7 +13,24 @@ from engine.formula import (
     run_backtest,
 )
 
-app = FastAPI(title="Crypto Quant & Strategy Engine", version="1.0.0")
+app = FastAPI(title="Crypto Quant & Strategy Engine", version="1.1.0")
+
+
+def _allowed_keys() -> list[str]:
+    """کلیدهای مجاز از QUANT_API_KEYS (جداشده با ویرگول). چند کلید برای چرخش بدون قطعی."""
+    return [k.strip() for k in os.environ.get("QUANT_API_KEYS", "").split(",") if k.strip()]
+
+
+def require_api_key(x_api_key: Optional[str] = Header(default=None)) -> None:
+    """fail-closed: اگر هیچ کلیدی تنظیم نشده باشد، همه درخواست‌ها رد می‌شوند.
+    فقط با QUANT_API_AUTH_DISABLED=1 (برای توسعه محلی) می‌توان آن را خاموش کرد."""
+    if os.environ.get("QUANT_API_AUTH_DISABLED") == "1":
+        return
+    keys = _allowed_keys()
+    if not keys:
+        raise HTTPException(status_code=503, detail="API keys not configured")
+    if not x_api_key or not any(hmac.compare_digest(x_api_key.encode(), k.encode()) for k in keys):
+        raise HTTPException(status_code=401, detail="invalid api key")
 
 
 class NewsPayload(BaseModel):
@@ -67,7 +87,7 @@ def health():
     return {"status": "ok"}
 
 
-@app.post("/api/v1/analyze")
+@app.post("/api/v1/analyze", dependencies=[Depends(require_api_key)])
 def analyze_coin(req: AnalyzeRequest):
     news = [NewsItem(**n.model_dump()) for n in req.news_items]
     weights = FactorWeights(**req.custom_weights.model_dump()) if req.custom_weights else None
@@ -86,7 +106,7 @@ def analyze_coin(req: AnalyzeRequest):
     )
 
 
-@app.post("/api/v1/calculator/pnl")
+@app.post("/api/v1/calculator/pnl", dependencies=[Depends(require_api_key)])
 def pnl_calculator(req: PnLRequest):
     return calculate_trade_pnl(
         margin_usd=req.margin_usd,
@@ -100,7 +120,7 @@ def pnl_calculator(req: PnLRequest):
     )
 
 
-@app.post("/api/v1/backtest")
+@app.post("/api/v1/backtest", dependencies=[Depends(require_api_key)])
 def backtest_strategy(req: BacktestRequest):
     return run_backtest(
         closes=req.closes,

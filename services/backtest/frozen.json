@@ -1,0 +1,10 @@
+{
+  "frozen_at": "2026-12-01",
+  "chosen_on": "dev period 2022-07-01 .. 2024-01-01 only (reports/dev_grid.csv); no 2024 data was loaded while choosing",
+  "selection_rule": "highest dev Sharpe region with neighbours also good: long_th=60 + regime filter; p_min=0.55 is the middle of the 0.50/0.55/0.60 plateau",
+  "configs": [
+    {"name": "v1_current_product"},
+    {"name": "v1_plus_regime", "regime_filter": true},
+    {"name": "v2_learned", "use_model": true, "p_min": 0.55, "regime_filter": true, "long_th": 60.0, "short_th": 40.0}
+  ]
+}
