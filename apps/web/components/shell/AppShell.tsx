@@ -35,6 +35,7 @@ const NAV = [
   { href: "/studio", label: "استودیو استراتژی", icon: FlaskConical },
   { href: "/copy", label: "کپی‌ترید", icon: Users },
   { href: "/portfolio", label: "ربات‌ها و پوزیشن‌ها", icon: Briefcase },
+  { href: "/paper", label: "معامله کاغذی", icon: FlaskConical },
   { href: "/wallet", label: "کیف پول کارمزد", icon: Fuel },
 ];
 const NAV2 = [
