@@ -18,7 +18,7 @@ export function Dashboard() {
   const prices = usePriceMap();
 
   const top = useMemo(
-    () => analyses.filter((a) => a.signal.actionable).sort((x, y) => y.signal.confidence - x.signal.confidence).slice(0, 6),
+    () => analyses.filter((a) => a.signal.actionable).sort((x, y) => (y.signal.winRate ?? 0) - (x.signal.winRate ?? 0) || Math.abs(y.signal.totalScore - 50) - Math.abs(x.signal.totalScore - 50)).slice(0, 6),
     [analyses]
   );
   const movers = useMemo(() => [...analyses].sort((x, y) => y.coin.change24h - x.coin.change24h), [analyses]);
@@ -119,7 +119,7 @@ export function Dashboard() {
       <div className="grid gap-4 xl:grid-cols-[1fr_340px]">
         <Card
           title="بهترین سیگنال‌های همین لحظه"
-          subtitle="مرتب‌شده بر اساس دقت واقعی؛ فقط سیگنال‌های قابل اجرا (غیرخنثی)."
+          subtitle="مرتب‌شده بر اساس نرخ برد واقعی سیگنال‌های مشابه؛ فقط سیگنال‌های قابل اجرا."
           action={
             <Link href="/signals" className="text-xs font-semibold text-brand">
               همه

@@ -14,7 +14,7 @@ import { CoinIcon } from "../../../../components/ui/CoinIcon";
 import { CandleChart, Radar } from "../../../../components/charts/charts";
 import { RangeLadder } from "../../../../components/signal/RangeLadder";
 import { Calculator } from "../../../../components/signal/Calculator";
-import { ConfidencePanel } from "../../../../components/signal/Confidence";
+import { WinRatePanel } from "../../../../components/signal/Confidence";
 
 export function CoinDetail({ symbol }: { symbol: string }) {
   const coins = useCoins();
@@ -106,7 +106,7 @@ export function CoinDetail({ symbol }: { symbol: string }) {
             <div className="grid gap-5 md:grid-cols-[1fr_1fr]">
               <RangeLadder s={s} />
               <div className="space-y-4">
-                <ConfidencePanel s={s} track={a.track} />
+                <WinRatePanel s={s} />
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <div className="rounded-xl border border-line bg-surface-2/60 p-2.5">
                     <div className="text-muted">ریسک تا حد ضرر</div>

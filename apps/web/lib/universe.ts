@@ -8,7 +8,7 @@ import {
   type Signal,
   type Weights,
 } from "./engine";
-import { buildHistory, trackRecord, type History, type TrackRecord } from "./market";
+import { buildHistory, type History } from "./market";
 
 export interface LiveQuote {
   price: number;
@@ -73,7 +73,6 @@ export function coinViews(snap: MarketSnapshot): CoinView[] {
 export interface Analysis {
   coin: CoinView;
   history: History;
-  track: TrackRecord;
   signal: Signal;
 }
 
@@ -92,17 +91,15 @@ export function currentFactors(coin: CoinView, h: History, fearGreed: number): F
 export function analyze(coin: CoinView, horizon: Horizon, fearGreed: number, weights?: Weights): Analysis {
   const history = buildHistory(coin.symbol, coin.price, coin.atr, coin.fundamental, horizon);
   const w = weights ?? DEFAULT_WEIGHTS[horizon];
-  const track = trackRecord(history, coin.symbol, w);
   const signal = generateSignal({
     symbol: coin.symbol,
     price: coin.price,
     atr: coin.atr,
     factors: currentFactors(coin, history, fearGreed),
-    historicalAccuracy: track.winRate,
     horizon,
     weights: w,
   });
-  return { coin, history, track, signal };
+  return { coin, history, signal };
 }
 
 export const CATEGORY_FA: Record<string, string> = {

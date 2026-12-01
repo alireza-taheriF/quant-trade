@@ -21,8 +21,8 @@ export function SignalCard({ a }: { a: Analysis }) {
           </div>
           <div className="num text-[11px] text-muted">{fmtPrice(a.coin.price)}$</div>
         </div>
-        <Ring value={s.confidence} size={44} stroke={5}>
-          <span className="num text-[11px] font-extrabold">{faNum(s.confidence, 0)}</span>
+        <Ring value={s.winRate ?? 0} size={44} stroke={5} color={s.winRate !== null && s.winRate >= 55 ? "rgb(var(--long))" : s.winRate !== null && s.winRate < 50 ? "rgb(var(--short))" : "rgb(var(--muted))"}>
+          <span className="num text-[11px] font-extrabold" title="نرخ برد واقعی سیگنال‌های مشابه">{s.winRate === null ? "—" : faNum(s.winRate, 0)}</span>
         </Ring>
       </div>
       <div className="mt-3 grid grid-cols-3 gap-1.5 text-[10px]">

@@ -5,6 +5,8 @@ from dataclasses import dataclass
 from typing import Dict, List, Literal, Optional
 import numpy as np
 
+from .winrate import measured_win_rate, table_window
+
 Horizon = Literal["SHORT_TERM", "LONG_TERM"]
 Side = Literal["LONG", "SHORT", "NEUTRAL"]
 MarketType = Literal["SPOT", "FUTURES"]
@@ -151,12 +153,15 @@ def generate_signal(
     else:
         direction = "NEUTRAL"
 
-    # محاسبه همگرایی ۵ فاکتور و درصد دقت واقعی
+    # همگرایی ۵ فاکتور فقط برای اطلاع نمایش داده می‌شود، نه به‌عنوان احتمال موفقیت.
     factors = [f_score, t_score, d_score, n_score, m_score]
     std_dev = float(np.std(factors))
     alignment_score = clamp(100.0 * (1.0 - std_dev / 50.0))
     hist_acc = clamp(historical_accuracy_pct)
-    confidence_score = round(0.5 * hist_acc + 0.5 * alignment_score, 2)
+    # نرخ برد واقعی سیگنال‌های مشابه روی داده واقعی (جایگزین «دقت واقعی» قبلی که
+    # ترکیب نرخ برد و همگرایی بود و در بک‌تست ۱۳ تا ۳۹ واحد بیش‌برآورد داشت).
+    win_rate, win_n = measured_win_rate(horizon, direction, total_score)
+    confidence_score = win_rate
 
     # ضرایب ATR برای رنج ورود، حد ضرر و اهداف سه‌گانه
     mult = 1.0 if horizon == "SHORT_TERM" else 2.2
@@ -184,7 +189,11 @@ def generate_signal(
         # برای NEUTRAL رنج قیمت فقط جنبه اطلاعاتی دارد و Auto-Bot نباید آن را اجرا کند.
         "actionable": direction != "NEUTRAL",
         "total_score": total_score,
+        # confidence_score همان نرخ برد واقعی است (برای سازگاری نام قبلی حفظ شده)
         "confidence_score": confidence_score,
+        "win_rate_pct": win_rate,
+        "win_rate_samples": win_n,
+        "win_rate_window": table_window(),
         "alignment_score": round(alignment_score, 2),
         "historical_accuracy": round(hist_acc, 2),
         "price_range": {

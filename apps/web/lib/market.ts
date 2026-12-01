@@ -13,8 +13,6 @@ import {
   compositeScore,
   computeNewsScore,
   contrarianSentiment,
-  runBacktest,
-  shrunkWinRate,
   type FactorScores,
   type Horizon,
   type NewsItem,
@@ -212,37 +210,6 @@ export function buildHistory(symbol: string, price: number, atr: number, fundame
 
 export function scoreSeries(h: History, w: Weights): number[] {
   return h.factors.map((f) => compositeScore(f, w));
-}
-
-export interface TrackRecord {
-  wins: number;
-  trades: number;
-  rawWinRate: number;
-  /** نرخ برد منقبض‌شده بیزی: همان عددی که در «دقت واقعی» استفاده می‌شود */
-  winRate: number;
-}
-
-const trackCache = new Map<string, TrackRecord>();
-
-/** عملکرد استراتژی پیش‌فرض همان افق روی تاریخچه همان کوین. */
-export function trackRecord(h: History, symbol: string, weights?: Weights): TrackRecord {
-  const w = weights ?? DEFAULT_WEIGHTS[h.horizon];
-  const key = `${symbol}:${h.horizon}:${h.candles[h.candles.length - 1].c}:${FACTOR_KEYS.map((k) => w[k]).join(",")}`;
-  const hit = trackCache.get(key);
-  if (hit) return hit;
-  const rep = runBacktest(
-    h.candles.map((c) => c.c),
-    scoreSeries(h, w),
-    { allowShort: h.horizon === "SHORT_TERM" }
-  );
-  const t: TrackRecord = {
-    wins: rep.wins,
-    trades: rep.totalTrades,
-    rawWinRate: rep.winRatePct,
-    winRate: shrunkWinRate(rep.wins, rep.totalTrades),
-  };
-  trackCache.set(key, t);
-  return t;
 }
 
 export function atrFromCandles(c: Candle[], period = 14): number {

@@ -9,7 +9,9 @@ export interface SignalCardData {
   horizon: "SHORT_TERM" | "LONG_TERM";
   direction: "LONG" | "SHORT" | "NEUTRAL";
   total_score: number;
-  confidence_score: number;
+  confidence_score: number | null;
+  win_rate_pct?: number | null;
+  win_rate_samples?: number;
   price_range: {
     current_price: number;
     entry_low: number;
@@ -28,7 +30,10 @@ export function formatSignalCard(s: SignalCardData): string {
   return [
     `📊 *سیگنال هوشمند ${s.symbol}/USDT*`,
     `جهت: *${dirIcon}* | افق: ${horizonLabel}`,
-    `امتیاز ۵گانه: *${s.total_score}/100* | دقت واقعی: *${s.confidence_score}%*`,
+    `امتیاز ۵گانه: *${s.total_score}/100*`,
+    s.win_rate_pct != null
+      ? `نرخ برد واقعی سیگنال‌های مشابه: *${s.win_rate_pct}%* (${s.win_rate_samples ?? 0} نمونه، ۱۲ ماه اخیر)`
+      : `نرخ برد واقعی: نمونه کافی نیست`,
     `──────────────────`,
     `🎯 *محدوده ورود:* \`${s.price_range.entry_low}\` تا \`${s.price_range.entry_high}\``,
     `✅ *TP1:* \`${s.price_range.tp1}\``,
@@ -53,7 +58,7 @@ export function createTelegramBot(token: string = BOT_TOKEN) {
     if (linkToken) {
       // در نسخه تولید، اینجا linkToken و ctx.chat.id در جدول telegram_links ذخیره می‌شوند
       await ctx.reply(
-        `✅ حساب شما با موفقیت به ربات متصل شد.\nاز این پس سیگنال‌های با دقت بالا و گزارش لحظه‌ای کپی‌ترید اینجا ارسال می‌شود.`,
+        `✅ حساب شما با موفقیت به ربات متصل شد.\nاز این پس سیگنال‌ها با نرخ برد واقعی و گزارش لحظه‌ای کپی‌ترید اینجا ارسال می‌شود.`,
         { reply_markup: keyboard }
       );
       return;

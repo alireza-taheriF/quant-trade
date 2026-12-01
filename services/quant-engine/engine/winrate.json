@@ -1,0 +1,166 @@
+{
+ "method": "سهم سیگنال‌های واقعی که قبل از حد ضرر به حد سود ۱ رسیدند؛ یک نمونه در روز برای هر نماد جهان ۴۰تایی، کارمزد لحاظ نشده",
+ "window": [
+  "2025-11-01",
+  "2026-11-01"
+ ],
+ "source": "Binance spot 4h + USDT-M funding + alternative.me Fear & Greed (services/backtest/export_winrate.py)",
+ "horizons": {
+  "SHORT_TERM": {
+   "overall": {
+    "win_rate": 52.4,
+    "n": 2367
+   },
+   "bins": [
+    {
+     "side": "LONG",
+     "min_strength": 60.0,
+     "max_strength": 62.0,
+     "n": 334,
+     "win_rate": 53.0
+    },
+    {
+     "side": "LONG",
+     "min_strength": 62.0,
+     "max_strength": 64.0,
+     "n": 281,
+     "win_rate": 50.5
+    },
+    {
+     "side": "LONG",
+     "min_strength": 64.0,
+     "max_strength": 67.0,
+     "n": 357,
+     "win_rate": 52.4
+    },
+    {
+     "side": "LONG",
+     "min_strength": 67.0,
+     "max_strength": 70.0,
+     "n": 301,
+     "win_rate": 50.2
+    },
+    {
+     "side": "LONG",
+     "min_strength": 70.0,
+     "max_strength": 100.0,
+     "n": 396,
+     "win_rate": 55.3
+    },
+    {
+     "side": "SHORT",
+     "min_strength": 60.0,
+     "max_strength": 62.0,
+     "n": 245,
+     "win_rate": 55.1
+    },
+    {
+     "side": "SHORT",
+     "min_strength": 62.0,
+     "max_strength": 64.0,
+     "n": 189,
+     "win_rate": 55.0
+    },
+    {
+     "side": "SHORT",
+     "min_strength": 64.0,
+     "max_strength": 67.0,
+     "n": 172,
+     "win_rate": 48.3
+    },
+    {
+     "side": "SHORT",
+     "min_strength": 67.0,
+     "max_strength": 70.0,
+     "n": 76,
+     "win_rate": 46.1
+    },
+    {
+     "side": "SHORT",
+     "min_strength": 70.0,
+     "max_strength": 100.0,
+     "n": 16,
+     "win_rate": 50.0
+    }
+   ]
+  },
+  "LONG_TERM": {
+   "overall": {
+    "win_rate": 52.8,
+    "n": 2210
+   },
+   "bins": [
+    {
+     "side": "LONG",
+     "min_strength": 60.0,
+     "max_strength": 62.0,
+     "n": 391,
+     "win_rate": 56.3
+    },
+    {
+     "side": "LONG",
+     "min_strength": 62.0,
+     "max_strength": 64.0,
+     "n": 312,
+     "win_rate": 59.6
+    },
+    {
+     "side": "LONG",
+     "min_strength": 64.0,
+     "max_strength": 67.0,
+     "n": 393,
+     "win_rate": 53.9
+    },
+    {
+     "side": "LONG",
+     "min_strength": 67.0,
+     "max_strength": 70.0,
+     "n": 257,
+     "win_rate": 53.7
+    },
+    {
+     "side": "LONG",
+     "min_strength": 70.0,
+     "max_strength": 100.0,
+     "n": 379,
+     "win_rate": 53.6
+    },
+    {
+     "side": "SHORT",
+     "min_strength": 60.0,
+     "max_strength": 62.0,
+     "n": 209,
+     "win_rate": 45.0
+    },
+    {
+     "side": "SHORT",
+     "min_strength": 62.0,
+     "max_strength": 64.0,
+     "n": 126,
+     "win_rate": 42.1
+    },
+    {
+     "side": "SHORT",
+     "min_strength": 64.0,
+     "max_strength": 67.0,
+     "n": 91,
+     "win_rate": 44.0
+    },
+    {
+     "side": "SHORT",
+     "min_strength": 67.0,
+     "max_strength": 70.0,
+     "n": 43,
+     "win_rate": 37.2
+    },
+    {
+     "side": "SHORT",
+     "min_strength": 70.0,
+     "max_strength": 100.0,
+     "n": 9,
+     "win_rate": 44.4
+    }
+   ]
+  }
+ }
+}

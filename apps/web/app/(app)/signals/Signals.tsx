@@ -13,7 +13,7 @@ import { Button, DirectionBadge, Empty, PageHeader, ScoreBar, Segmented, Slider 
 import { CoinIcon } from "../../../components/ui/CoinIcon";
 import { Sparkline } from "../../../components/charts/charts";
 
-type SortKey = "confidence" | "score" | "change" | "rank";
+type SortKey = "winrate" | "score" | "change" | "rank";
 
 export function Signals() {
   const { account } = useStore();
@@ -22,7 +22,7 @@ export function Signals() {
   const [q, setQ] = useState("");
   const [cat, setCat] = useState("ALL");
   const [minConf, setMinConf] = useState(0);
-  const [sort, setSort] = useState<SortKey>("confidence");
+  const [sort, setSort] = useState<SortKey>("winrate");
   const [onlyWatch, setOnlyWatch] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
   const [limit, setLimit] = useState(40);
@@ -35,7 +35,7 @@ export function Signals() {
     return all
       .filter((a) => dir === "ALL" || a.signal.direction === dir)
       .filter((a) => cat === "ALL" || a.coin.category === cat)
-      .filter((a) => a.signal.confidence >= minConf)
+      .filter((a) => minConf === 0 || (a.signal.winRate ?? 0) >= minConf)
       .filter((a) => !onlyWatch || account.watchlist.includes(a.coin.symbol))
       .filter((a) => !term || a.coin.symbol.toLowerCase().includes(term) || a.coin.name.includes(q.trim()))
       .sort((x, y) => {
@@ -43,7 +43,7 @@ export function Signals() {
         if (sort === "change") return y.coin.change24h - x.coin.change24h;
         if (sort === "score") return Math.abs(y.signal.totalScore - 50) - Math.abs(x.signal.totalScore - 50);
         const act = Number(y.signal.actionable) - Number(x.signal.actionable);
-        return act || y.signal.confidence - x.signal.confidence;
+        return act || (y.signal.winRate ?? 0) - (x.signal.winRate ?? 0);
       });
   }, [all, dir, cat, minConf, onlyWatch, q, sort, account.watchlist]);
 
@@ -110,11 +110,11 @@ export function Signals() {
                 ))}
               </select>
             </div>
-            <Slider label="حداقل دقت واقعی" value={minConf} onChange={setMinConf} min={0} max={90} step={5} display={fmtPct(minConf, 0)} />
+            <Slider label="حداقل نرخ برد واقعی" value={minConf} onChange={setMinConf} min={0} max={65} step={1} display={minConf ? fmtPct(minConf, 0) : "همه"} hint="سهم سیگنال‌های مشابه در ۱۲ ماه اخیر که قبل از حد ضرر به حد سود ۱ رسیدند. ۵۰٪ یعنی شانس." />
             <div>
               <label className="label">مرتب‌سازی</label>
               <select className="input" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-                <option value="confidence">بیشترین دقت واقعی</option>
+                <option value="winrate">بیشترین نرخ برد واقعی</option>
                 <option value="score">قوی‌ترین سیگنال</option>
                 <option value="change">بیشترین رشد ۲۴ ساعته</option>
                 <option value="rank">رتبه بازار</option>
@@ -148,8 +148,8 @@ export function Signals() {
                     </button>
                   </th>
                   <th className="px-3 py-3 text-right font-semibold">
-                    <button className="inline-flex items-center gap-1" onClick={() => setSort("confidence")}>
-                      دقت واقعی <ArrowDownUp size={11} />
+                    <button className="inline-flex items-center gap-1" onClick={() => setSort("winrate")}>
+                      نرخ برد واقعی <ArrowDownUp size={11} />
                     </button>
                   </th>
                   <th className="hidden px-4 py-3 text-right font-semibold xl:table-cell">رنج ورود</th>
@@ -187,9 +187,10 @@ export function Signals() {
                         </div>
                       </td>
                       <td className="px-3">
-                        <span className={cx("num font-bold", s.confidence >= 70 ? "text-long" : s.confidence >= 55 ? "text-ink" : "text-muted")}>
-                          {fmtPct(s.confidence, 0)}
+                        <span className={cx("num font-bold", s.winRate === null ? "text-muted" : s.winRate >= 55 ? "text-long" : s.winRate < 50 ? "text-short" : "text-ink")}>
+                          {s.winRate === null ? "—" : fmtPct(s.winRate, 0)}
                         </span>
+                        {s.winRate !== null && <span className="num mr-1 text-[10px] text-muted">({faNum(s.winRateN)})</span>}
                       </td>
                       <td className="num hidden px-4 text-xs text-muted xl:table-cell">
                         {s.actionable ? `${fmtPrice(s.range.entryLow)} – ${fmtPrice(s.range.entryHigh)}` : "—"}
@@ -216,8 +217,8 @@ export function Signals() {
                   </div>
                 </div>
                 <div className="text-left">
-                  <div className="num text-sm font-extrabold">{fmtPct(a.signal.confidence, 0)}</div>
-                  <div className="text-[10px] text-muted">دقت واقعی</div>
+                  <div className="num text-sm font-extrabold">{a.signal.winRate === null ? "—" : fmtPct(a.signal.winRate, 0)}</div>
+                  <div className="text-[10px] text-muted">نرخ برد واقعی</div>
                 </div>
               </Link>
             ))}

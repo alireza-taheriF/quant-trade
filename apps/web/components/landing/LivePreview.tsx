@@ -47,10 +47,10 @@ export function LivePreview() {
             </div>
             <div className="num text-sm text-muted">{fmtPrice(a.coin.price)}$ • نوسان‌گیری ۴ساعته</div>
           </div>
-          <Ring value={s.confidence} size={64} stroke={6}>
+          <Ring value={s.winRate ?? 0} size={64} stroke={6} color={s.winRate !== null && s.winRate >= 55 ? "rgb(var(--long))" : "rgb(var(--muted))"}>
             <div className="leading-none">
-              <div className="num text-sm font-extrabold">{faNum(s.confidence, 0)}٪</div>
-              <div className="mt-0.5 text-[8px] text-muted">دقت واقعی</div>
+              <div className="num text-sm font-extrabold">{s.winRate === null ? "—" : `${faNum(s.winRate, 0)}٪`}</div>
+              <div className="mt-0.5 text-[8px] text-muted">نرخ برد واقعی</div>
             </div>
           </Ring>
         </div>

@@ -31,7 +31,10 @@ def test_signal_generation_long_and_confidence():
     )
     assert result["direction"] == "LONG"
     assert result["total_score"] >= 80.0
-    assert result["confidence_score"] >= 80.0
+    # نرخ برد واقعی از جدول اندازه‌گیری‌شده، نه فرمول؛ با تعداد نمونه
+    assert result["confidence_score"] == result["win_rate_pct"]
+    assert 0 < result["win_rate_pct"] < 100
+    assert result["win_rate_samples"] > 30
     pr = result["price_range"]
     assert pr["stop_loss"] < pr["entry_low"] < pr["entry_high"] < pr["tp1"] < pr["tp2"] < pr["tp3"]
 
@@ -140,3 +143,13 @@ def test_neutral_signal_is_not_actionable():
 
 
 
+
+
+def test_measured_win_rate_lookup_and_neutral():
+    from engine.winrate import measured_win_rate
+    rate, n = measured_win_rate("SHORT_TERM", "LONG", 61.0)
+    assert rate is not None and n > 0
+    # شورت با امتیاز ۳۹ یعنی قدرت ۶۱ در جهت شورت
+    assert measured_win_rate("SHORT_TERM", "SHORT", 39.0)[1] > 0
+    assert measured_win_rate("SHORT_TERM", "NEUTRAL", 50.0) == (None, 0)
+    assert measured_win_rate("SHORT_TERM", "LONG", 100.0)[1] > 0

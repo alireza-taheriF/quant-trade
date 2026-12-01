@@ -13,7 +13,7 @@ export function Telegram() {
   const { account, update, act, mode, toast, log } = useStore();
   const tg = account.telegram;
   const analyses = useAnalyses("SHORT_TERM");
-  const sample = useMemo(() => analyses.filter((a) => a.signal.actionable).sort((a, b) => b.signal.confidence - a.signal.confidence)[0], [analyses]);
+  const sample = useMemo(() => analyses.filter((a) => a.signal.actionable).sort((a, b) => (b.signal.winRate ?? 0) - (a.signal.winRate ?? 0))[0], [analyses]);
   const link = `https://t.me/${BOT}?start=${tg.token}`;
 
   const setPref = <K extends keyof typeof tg.prefs>(k: K, v: (typeof tg.prefs)[K]) => {
@@ -95,16 +95,16 @@ export function Telegram() {
               {tg.prefs.signals && (
                 <div className="py-4">
                   <Slider
-                    label="حداقل دقت واقعی برای ارسال"
+                    label="حداقل نرخ برد واقعی برای ارسال"
                     value={tg.prefs.minConfidence}
                     onChange={(v) => setPref("minConfidence", v)}
-                    min={55}
-                    max={90}
-                    step={5}
+                    min={50}
+                    max={65}
+                    step={1}
                     display={fmtPct(tg.prefs.minConfidence, 0)}
                   />
                   <p className="mt-2 text-[11px] text-muted">
-                    با این حد، الان {faNum(analyses.filter((a) => a.signal.actionable && a.signal.confidence >= tg.prefs.minConfidence).length)} سیگنال از ۲۰۰ کوین واجد ارسال است.
+                    با این حد، الان {faNum(analyses.filter((a) => a.signal.actionable && (a.signal.winRate ?? 0) >= tg.prefs.minConfidence).length)} سیگنال از ۲۰۰ کوین واجد ارسال است.
                   </p>
                 </div>
               )}
@@ -137,7 +137,7 @@ export function Telegram() {
                       جهت: {sample.signal.direction === "LONG" ? "🟢 لانگ" : "🔴 شورت"} | نوسان‌گیری
                     </div>
                     <div>
-                      امتیاز: <b>{faNum(sample.signal.totalScore, 1)}</b> | دقت واقعی: <b>{fmtPct(sample.signal.confidence, 0)}</b>
+                      امتیاز: <b>{faNum(sample.signal.totalScore, 1)}</b> | نرخ برد واقعی: <b>{sample.signal.winRate === null ? "—" : fmtPct(sample.signal.winRate, 0)}</b> ({faNum(sample.signal.winRateN)} نمونه)
                     </div>
                     <div className="my-1 border-t border-white/10" />
                     <div className="num" dir="rtl">🎯 ورود: {fmtPrice(sample.signal.range.entryLow)} تا {fmtPrice(sample.signal.range.entryHigh)}</div>

@@ -30,7 +30,7 @@ export function SubscribeModal({
   const [dailyStop, setDailyStop] = useState(5);
   const [slip, setSlip] = useState(0.5);
   const [maxLev, setMaxLev] = useState(Math.min(5, master?.maxLeverage ?? 5));
-  const [minConf, setMinConf] = useState(65);
+  const [minConf, setMinConf] = useState(55);
   const [ack, setAck] = useState(false);
 
   useEffect(() => {
@@ -115,14 +115,14 @@ export function SubscribeModal({
                 </select>
               </div>
               <Slider
-                label="حداقل دقت واقعی سیگنال"
+                label="حداقل نرخ برد واقعی سیگنال"
                 value={minConf}
                 onChange={setMinConf}
                 min={50}
-                max={90}
-                step={5}
+                max={65}
+                step={1}
                 display={fmtPct(minConf, 0)}
-                hint="ربات فقط سیگنال‌های غیرخنثی با دقت واقعی بالاتر از این عدد را اجرا می‌کند."
+                hint="ربات فقط سیگنال‌هایی را اجرا می‌کند که نرخ برد واقعی سیگنال‌های مشابهشان در ۱۲ ماه اخیر بالاتر از این عدد بوده است."
               />
             </div>
           )}

@@ -98,15 +98,6 @@ export function alignmentScore(f: FactorScores): number {
   return clamp(100 * (1 - std / 50));
 }
 
-/**
- * نرخ برد تاریخی با انقباض بیزی به سمت میانگین کل.
- * کوینی با ۵ سیگنال و ۵ برد، ۱۰۰٪ نشان داده نمی‌شود: (wins + k·p̄) / (n + k).
- */
-export function shrunkWinRate(wins: number, n: number, prior = 45, k = 5): number {
-  if (n <= 0) return prior;
-  return r2(((wins + (k * prior) / 100) / (n + k)) * 100);
-}
-
 export interface PriceRange {
   current: number;
   entryLow: number;
@@ -117,16 +108,20 @@ export interface PriceRange {
   tp3: number;
 }
 
+import { measuredWinRate } from "./winrate";
+
 export interface Signal {
   symbol: string;
   horizon: Horizon;
   direction: Direction;
   actionable: boolean;
   totalScore: number;
-  /** «دقت واقعی»: نیمی نرخ برد تاریخی (منقبض‌شده)، نیمی همگرایی لحظه‌ای فاکتورها */
-  confidence: number;
+  /** نرخ برد واقعی سیگنال‌های مشابه روی داده واقعی (lib/winrate.ts)؛ برای خنثی null */
+  winRate: number | null;
+  /** تعداد نمونه‌ای که نرخ برد از آن اندازه‌گیری شده */
+  winRateN: number;
+  /** هم‌جهتی فاکتورها؛ فقط اطلاعات، احتمال موفقیت نیست */
   alignment: number;
-  historicalAccuracy: number;
   range: PriceRange;
   factors: FactorScores;
 }
@@ -136,7 +131,6 @@ export function generateSignal(args: {
   price: number;
   atr: number;
   factors: FactorScores;
-  historicalAccuracy: number;
   horizon: Horizon;
   weights?: Weights;
 }): Signal {
@@ -146,8 +140,7 @@ export function generateSignal(args: {
   const totalScore = compositeScore(factors, weights);
   const direction = directionOf(totalScore);
   const alignment = alignmentScore(factors);
-  const hist = clamp(args.historicalAccuracy);
-  const confidence = r2(0.5 * hist + 0.5 * alignment);
+  const wr = measuredWinRate(horizon, direction, totalScore);
 
   const step = atr * (horizon === "SHORT_TERM" ? 1 : 2.2);
   const floor = (v: number) => Math.max(1e-8, v);
@@ -178,9 +171,9 @@ export function generateSignal(args: {
     direction,
     actionable: direction !== "NEUTRAL",
     totalScore,
-    confidence,
+    winRate: wr.rate,
+    winRateN: wr.n,
     alignment: r2(alignment),
-    historicalAccuracy: r2(hist),
     range,
     factors,
   };
