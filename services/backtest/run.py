@@ -65,13 +65,13 @@ def run_dev() -> None:
     print("\nsaved", OUT / "dev_grid.csv", "| v1 decisions:", len(d))
 
 
-def run_test() -> None:
-    frozen_path = HERE / "frozen.json"
+def run_test(frozen_name: str = "frozen.json", period: tuple[str, str] = TEST, panel_end: str = "2024-12", tag: str = "test") -> None:
+    frozen_path = HERE / frozen_name
     frozen_raw = frozen_path.read_bytes()
     frozen = json.loads(frozen_raw)
     digest = hashlib.sha256(frozen_raw).hexdigest()
-    panel = build_panel("2022-01", "2024-12")
-    start, end = TEST
+    panel = build_panel("2022-01", panel_end)
+    start, end = period
     s, e = pd.Timestamp(start, tz="UTC"), pd.Timestamp(end, tz="UTC")
     results = {}
     OUT.mkdir(exist_ok=True)
@@ -81,12 +81,12 @@ def run_test() -> None:
         res = simulate(panel, cfg, start, end, signals=sig if cfg.use_model else None)
         row = summarize(panel, res, start, end, sig)
         results[cfg.name] = row
-        res["equity"].rename("equity").to_csv(OUT / f"test_equity_{cfg.name}.csv")
-        res["trades"].to_csv(OUT / f"test_trades_{cfg.name}.csv", index=False)
+        res["equity"].rename("equity").to_csv(OUT / f"{tag}_equity_{cfg.name}.csv")
+        res["trades"].to_csv(OUT / f"{tag}_trades_{cfg.name}.csv", index=False)
         # کالیبراسیون: «دقت واقعی» اعلام‌شده در برابر نرخ موفقیت واقعی
         tr = res["trades"]
         if not tr.empty:
-            calibration(tr.conf, (tr.pnl > 0).astype(float)).to_csv(OUT / f"test_calibration_trades_{cfg.name}.csv", index=False)
+            calibration(tr.conf, (tr.pnl > 0).astype(float)).to_csv(OUT / f"{tag}_calibration_trades_{cfg.name}.csv", index=False)
         print(json.dumps(row, ensure_ascii=False, default=float, indent=1))
     uni0 = monthly_universe(panel, s, 40)
     bench = {
@@ -94,12 +94,20 @@ def run_test() -> None:
         "top10_equal": benchmark(panel, uni0[:10], s, e, 10_000),
     }
     for k, v in bench.items():
-        v.rename(k).to_csv(OUT / f"test_bench_{k}.csv")
+        v.rename(k).to_csv(OUT / f"{tag}_bench_{k}.csv")
         results[f"bench_{k}"] = perf(v, 10_000)
-    results["_meta"] = {"frozen_sha256": digest, "period": TEST, "universe_jan": uni0}
-    (OUT / "test_2024.json").write_text(json.dumps(results, ensure_ascii=False, default=float, indent=1), encoding="utf-8")
+    results["_meta"] = {"frozen_sha256": digest, "period": period, "universe_start": uni0}
+    (OUT / f"{tag}.json" if tag != "test" else OUT / "test_2024.json").write_text(json.dumps(results, ensure_ascii=False, default=float, indent=1), encoding="utf-8")
     print("bench", {k: round(results[f"bench_{k}"]["return_pct"], 1) for k in bench})
 
 
+HOLDOUT = ("2025-01-01", "2026-11-01")
+
+
+def run_holdout() -> None:
+    """دور دوم: یک بار روی داده دست‌نخورده ۲۰۲۵-۰۱ تا ۲۰۲۶-۱۰ با frozen_round2.json."""
+    run_test("frozen_round2.json", HOLDOUT, "2026-10", "holdout_2025_2026")
+
+
 if __name__ == "__main__":
-    {"dev": run_dev, "test": run_test}[sys.argv[1]]()
+    {"dev": run_dev, "test": run_test, "holdout": run_holdout}[sys.argv[1]]()

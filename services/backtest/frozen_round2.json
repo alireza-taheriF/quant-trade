@@ -1,0 +1,12 @@
+{
+  "frozen_at": "2026-12-01",
+  "chosen_on": "robust grid over three separate folds 2022H2, 2023, 2024 (reports/robust_grid.csv); no 2025+ data loaded",
+  "selection_rule": "max of the worst-fold Sharpe; the rule winner is the product candidate, runner-up and v1 are reported alongside",
+  "note": "2024 was already used as a test in round 1, so it is training data here. The fresh holdout is 2025-01-01 .. 2026-11-01.",
+  "candidate": "r2_winner",
+  "configs": [
+    {"name": "v1_current_product"},
+    {"name": "r2_winner", "flip_exit": true, "time_stop_bars": 60, "calibrated": true, "p_min": 0.55},
+    {"name": "r2_runner_up", "flip_exit": false, "time_stop_bars": 60}
+  ]
+}

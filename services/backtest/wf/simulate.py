@@ -33,6 +33,8 @@ class Config:
     short_th: float = 40.0
     min_conf: float = 65.0
     use_model: bool = False
+    calibrated: bool = False  # «دقت واقعی» = نرخ موفقیت مشاهده‌شده سیگنال‌های مشابه گذشته
+    flip_exit: bool = True    # خروج وقتی امتیاز به سمت مخالف برود
     p_min: float = 0.55
     regime_filter: bool = False
     train_days: int = 365
@@ -168,6 +170,33 @@ def evaluate_signals(panel: Panel, cfg: Config, start: pd.Timestamp, end: pd.Tim
     return df
 
 
+CAL_BINS = [60.0, 62.0, 64.0, 67.0, 70.0, 101.0]
+
+
+class Calibrator:
+    """جدول نرخ موفقیت (TP1 پیش از SL) بر حسب قدرت سیگنال و جهت، با انقباض به نرخ پایه.
+
+    فقط از سیگنال‌هایی ساخته می‌شود که نتیجه‌شان قبل از زمان ساخت معلوم شده است.
+    """
+
+    def __init__(self, train: pd.DataFrame, k: float = 20.0):
+        self.base = float(train.outcome.mean()) if len(train) else 0.5
+        self.table: dict[tuple[int, int], float] = {}
+        if len(train):
+            b = np.digitize(train.score_adj.clip(60, 100).to_numpy(), CAL_BINS) - 1
+            for side in (1, -1):
+                for k_bin in range(len(CAL_BINS) - 1):
+                    m = (train.side.to_numpy() == side) & (b == k_bin)
+                    n = int(m.sum())
+                    hits = float(train.outcome.to_numpy()[m].sum())
+                    side_base = float(train.outcome[train.side == side].mean()) if (train.side == side).any() else self.base
+                    self.table[(side, k_bin)] = (hits + k * side_base) / (n + k)
+
+    def prob(self, side: int, score_adj: float) -> float:
+        k_bin = int(np.digitize([min(max(score_adj, 60.0), 100.0)], CAL_BINS)[0] - 1)
+        return self.table.get((side, k_bin), self.base)
+
+
 def _feature_matrix(df: pd.DataFrame) -> np.ndarray:
     m = df.rename(columns={"score_adj": "score_f"})
     cols = ["technical", "derivatives", "sentiment", "score_f", "alignment", "regime", "atr_pct", "is_short"]
@@ -192,7 +221,7 @@ def simulate(panel: Panel, cfg: Config, start: str, end: str, signals: pd.DataFr
         fund[s] = (f.index.values.astype("datetime64[ns]").astype(np.int64), f.to_numpy()) if len(f) else None
 
     # سیگنال‌های ارزیابی‌شده برای یادگیری (فقط نسخه مدل‌دار)
-    if cfg.use_model and signals is None:
+    if (cfg.use_model or cfg.calibrated) and signals is None:
         signals = evaluate_signals(panel, cfg, t0 - pd.Timedelta(days=cfg.train_days + 40), t1)
 
     equity = cfg.initial  # سرمایه نقد (تحقق‌یافته)
@@ -212,6 +241,7 @@ def simulate(panel: Panel, cfg: Config, start: str, end: str, signals: pd.DataFr
     month = None
     universe: list[str] = []
     model: Logistic | None = None
+    calib: Calibrator | None = None
     model_log: list[dict] = []
     decisions: list[dict] = []
 
@@ -266,6 +296,10 @@ def simulate(panel: Panel, cfg: Config, start: str, end: str, signals: pd.DataFr
         if ms != month and t >= t0:
             month = ms
             universe = monthly_universe(panel, ms, cfg.top_n)
+            if cfg.calibrated:
+                tr = signals[(signals["resolve_i"] < i) & (signals["time"] >= ms - pd.Timedelta(days=cfg.train_days)) & signals["outcome"].notna()]
+                calib = Calibrator(tr) if len(tr) >= cfg.min_train else None
+                model_log.append({"month": ms, "n_train": len(tr), "base_rate": float(tr.outcome.mean()) if len(tr) else math.nan, "active": calib is not None})
             if cfg.use_model:
                 train = signals[(signals["resolve_i"] < i) & (signals["time"] >= ms - pd.Timedelta(days=cfg.train_days)) & signals["outcome"].notna()]
                 if len(train) >= cfg.min_train:
@@ -371,7 +405,7 @@ def simulate(panel: Panel, cfg: Config, start: str, end: str, signals: pd.DataFr
             sc = score[i, j]
             if s in positions and np.isfinite(sc):
                 p = positions[s]
-                if (p.side == 1 and sc <= cfg.short_th) or (p.side == -1 and sc >= cfg.long_th):
+                if cfg.flip_exit and ((p.side == 1 and sc <= cfg.short_th) or (p.side == -1 and sc >= cfg.long_th)):
                     exits_next.add(s)
         if blocked_day == day or i + 1 >= len(idx):
             continue
@@ -399,6 +433,13 @@ def simulate(panel: Panel, cfg: Config, start: str, end: str, signals: pd.DataFr
                 adj = lambda v: v if side == 1 else 100 - v  # noqa: E731
                 x = np.array([[adj(f[0]), adj(f[1]), adj(f[2]), adj(sc), align[i, j], regime[i] * side, atr / px * 100, float(side == -1)]])
                 prob = float(model.predict(np.nan_to_num(x, nan=50))[0])
+                conf = prob * 100
+                if prob < cfg.p_min:
+                    continue
+            elif cfg.calibrated:
+                if calib is None:
+                    continue
+                prob = calib.prob(side, sc if side == 1 else 100 - sc)
                 conf = prob * 100
                 if prob < cfg.p_min:
                     continue
