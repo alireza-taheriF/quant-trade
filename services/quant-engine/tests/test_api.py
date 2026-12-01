@@ -3,9 +3,27 @@ import pytest
 pytest.importorskip("fastapi")
 from fastapi.testclient import TestClient  # noqa: E402
 
+import os  # noqa: E402
+
+os.environ["QUANT_API_KEYS"] = "test-key-1,test-key-2"
 from engine.api import app  # noqa: E402
 
-client = TestClient(app)
+client = TestClient(app, headers={"X-API-Key": "test-key-2"})
+anon = TestClient(app)
+
+
+def test_requests_without_key_are_rejected():
+    assert anon.get("/health").status_code == 200
+    body = {"margin_usd": 100, "leverage": 2, "entry_price": 10, "target_price": 11, "stop_loss": 9, "side": "LONG"}
+    assert anon.post("/api/v1/calculator/pnl", json=body).status_code == 401
+    assert anon.post("/api/v1/calculator/pnl", json=body, headers={"X-API-Key": "wrong"}).status_code == 401
+    assert client.post("/api/v1/calculator/pnl", json=body).status_code == 200
+
+
+def test_missing_key_config_fails_closed(monkeypatch):
+    monkeypatch.setenv("QUANT_API_KEYS", "")
+    body = {"margin_usd": 100, "leverage": 2, "entry_price": 10, "target_price": 11, "stop_loss": 9, "side": "LONG"}
+    assert client.post("/api/v1/calculator/pnl", json=body).status_code == 503
 
 
 def test_fastapi_endpoints():
@@ -85,3 +103,15 @@ def test_analyze_rejects_non_positive_price():
         },
     )
     assert resp.status_code == 422
+
+
+def test_trend_endpoint():
+    import numpy as np
+    up = list(np.linspace(100, 200, 260))
+    down = list(np.linspace(200, 100, 260))
+    r = client.post("/api/v1/trend/allocation", json={"btc_closes": up, "eth_closes": down})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["btc_weight"] > 0 > body["eth_weight"]
+    assert anon.post("/api/v1/trend/allocation", json={"btc_closes": up, "eth_closes": down}).status_code == 401
+    assert client.post("/api/v1/trend/allocation", json={"btc_closes": up[:50], "eth_closes": down[:50]}).status_code == 422

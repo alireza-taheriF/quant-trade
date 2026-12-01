@@ -2,16 +2,127 @@
 @tailwind components;
 @tailwind utilities;
 
+/* تم تیره پیش‌فرض؛ تم روشن با data-theme="light" */
 :root {
   color-scheme: dark;
+  --bg: 8 11 17;
+  --surface: 15 20 29;
+  --surface-2: 22 29 41;
+  --line: 34 43 58;
+  --ink: 236 240 246;
+  --muted: 138 150 170;
+  --brand: 45 212 191;
+  --brand-ink: 3 23 20;
+  --long: 52 211 153;
+  --short: 251 113 133;
+  --warn: 251 191 36;
+  --info: 96 165 250;
+  --shadow: 0 0 0;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: 245 247 250;
+  --surface: 255 255 255;
+  --surface-2: 240 243 247;
+  --line: 223 228 236;
+  --ink: 14 21 36;
+  --muted: 96 108 128;
+  --brand: 13 148 136;
+  --brand-ink: 255 255 255;
+  --long: 5 150 105;
+  --short: 225 29 72;
+  --warn: 196 120 6;
+  --info: 37 99 235;
+  --shadow: 15 23 42;
+}
+
+html {
+  background: rgb(var(--bg));
 }
 
 body {
+  overflow-x: clip;
   font-family: Vazirmatn, Tahoma, sans-serif;
-  background: #0b0f17;
+  background: rgb(var(--bg));
+  color: rgb(var(--ink));
+  font-feature-settings: "ss01";
+  -webkit-font-smoothing: antialiased;
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #334155 transparent;
+  scrollbar-color: rgb(var(--line)) transparent;
+}
+
+::selection {
+  background: rgb(var(--brand) / 0.3);
+}
+
+:focus-visible {
+  outline: 2px solid rgb(var(--brand));
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* جلوگیری از کش آمدن ستون grid با جدول‌های عریض در موبایل */
+.grid > * {
+  min-width: 0;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-line bg-surface shadow-card;
+  }
+  .input {
+    @apply h-11 w-full rounded-xl border border-line bg-surface-2 px-3 text-sm text-ink outline-none transition placeholder:text-muted/70 focus:border-brand/70 focus:ring-2 focus:ring-brand/20;
+  }
+  .label {
+    @apply mb-1.5 block text-xs font-medium text-muted;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2.5 py-1 text-[11px] font-medium text-muted;
+  }
+}
+
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: rgb(var(--line));
+  outline: none;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: rgb(var(--surface));
+  border: 2px solid rgb(var(--brand));
+  box-shadow: 0 2px 8px rgb(var(--shadow) / 0.3);
+  cursor: pointer;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: rgb(var(--surface));
+  border: 2px solid rgb(var(--brand));
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
 }

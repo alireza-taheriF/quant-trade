@@ -9,12 +9,18 @@
   },
   "dependencies": {
     "@fontsource/vazirmatn": "^5.2.5",
+    "lucide-react": "^0.468.0",
     "next": "15.5.29",
+    "pg": "^8.13.1",
+    "qrcode": "^1.5.4",
     "react": "18.3.1",
-    "react-dom": "18.3.1"
+    "react-dom": "18.3.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@types/node": "^22.9.0",
+    "@types/pg": "^8.11.10",
+    "@types/qrcode": "^1.5.5",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "autoprefixer": "^10.4.20",
