@@ -1,0 +1,110 @@
+{
+ "shipped (vt40%, lev≤2) | 7d": {
+  "pred_p10_p50_p90_pct": [
+   -5.7,
+   -0.0,
+   7.8
+  ],
+  "coverage_10_90": 0.757,
+  "coverage_5_95": 0.865,
+  "pred_p_loss": 0.502,
+  "real_p_loss": 0.548,
+  "real_median_pct": -0.5,
+  "pred_reach_5": 0.265,
+  "real_reach_5": 0.272,
+  "pred_reach_10": 0.074,
+  "real_reach_10": 0.127,
+  "pred_reach_20": 0.021,
+  "real_reach_20": 0.04
+ },
+ "shipped (vt40%, lev≤2) | 30d": {
+  "pred_p10_p50_p90_pct": [
+   -11.4,
+   0.2,
+   19.4
+  ],
+  "coverage_10_90": 0.745,
+  "coverage_5_95": 0.823,
+  "pred_p_loss": 0.493,
+  "real_p_loss": 0.534,
+  "real_median_pct": -1.0,
+  "pred_reach_5": 0.596,
+  "real_reach_5": 0.616,
+  "pred_reach_10": 0.407,
+  "real_reach_10": 0.407,
+  "pred_reach_20": 0.156,
+  "real_reach_20": 0.217
+ },
+ "shipped (vt40%, lev≤2) | 90d": {
+  "pred_p10_p50_p90_pct": [
+   -17.9,
+   4.9,
+   32.8
+  ],
+  "coverage_10_90": 0.702,
+  "coverage_5_95": 0.786,
+  "pred_p_loss": 0.424,
+  "real_p_loss": 0.485,
+  "real_median_pct": 0.9,
+  "pred_reach_5": 0.78,
+  "real_reach_5": 0.786,
+  "pred_reach_10": 0.663,
+  "real_reach_10": 0.633,
+  "pred_reach_20": 0.473,
+  "real_reach_20": 0.429
+ },
+ "chosen with data ≤2023 (vt80%, lev≤4) | 7d": {
+  "pred_p10_p50_p90_pct": [
+   -11.7,
+   -0.4,
+   16.0
+  ],
+  "coverage_10_90": 0.782,
+  "coverage_5_95": 0.877,
+  "pred_p_loss": 0.514,
+  "real_p_loss": 0.558,
+  "real_median_pct": -1.2,
+  "pred_reach_5": 0.473,
+  "real_reach_5": 0.442,
+  "pred_reach_10": 0.278,
+  "real_reach_10": 0.28,
+  "pred_reach_20": 0.083,
+  "real_reach_20": 0.117
+ },
+ "chosen with data ≤2023 (vt80%, lev≤4) | 30d": {
+  "pred_p10_p50_p90_pct": [
+   -20.6,
+   -1.5,
+   41.7
+  ],
+  "coverage_10_90": 0.726,
+  "coverage_5_95": 0.792,
+  "pred_p_loss": 0.524,
+  "real_p_loss": 0.563,
+  "real_median_pct": -3.2,
+  "pred_reach_5": 0.768,
+  "real_reach_5": 0.772,
+  "pred_reach_10": 0.599,
+  "real_reach_10": 0.613,
+  "pred_reach_20": 0.401,
+  "real_reach_20": 0.391
+ },
+ "chosen with data ≤2023 (vt80%, lev≤4) | 90d": {
+  "pred_p10_p50_p90_pct": [
+   -33.7,
+   7.1,
+   62.4
+  ],
+  "coverage_10_90": 0.705,
+  "coverage_5_95": 0.827,
+  "pred_p_loss": 0.441,
+  "real_p_loss": 0.554,
+  "real_median_pct": -6.7,
+  "pred_reach_5": 0.867,
+  "real_reach_5": 0.874,
+  "pred_reach_10": 0.777,
+  "real_reach_10": 0.772,
+  "pred_reach_20": 0.665,
+  "real_reach_20": 0.594
+ }
+}

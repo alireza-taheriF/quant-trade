@@ -1,0 +1,223 @@
+{
+ "as_of": "2026-10-31",
+ "prices": {
+  "BTC": 77368.77,
+  "ETH": 2245.54
+ },
+ "allocation": {
+  "btc_weight": 0.4024,
+  "eth_weight": 0.0,
+  "gross_leverage": 0.4024,
+  "btc_signal": 0.5,
+  "eth_signal": 0.0,
+  "vol_scale": 1.6097,
+  "target_vol": 0.4,
+  "max_leverage": 2.0
+ },
+ "history_window": [
+  "2021-01-01",
+  "2026-10-31"
+ ],
+ "horizons": {
+  "7": {
+   "n_windows": 2123,
+   "quantiles": {
+    "p5": -0.0797,
+    "p10": -0.0564,
+    "p25": -0.0285,
+    "p50": -0.0022,
+    "p75": 0.0313,
+    "p90": 0.0828,
+    "p95": 0.1262
+   },
+   "p_loss": 0.523,
+   "targets": [
+    {
+     "gain": 0.05,
+     "prob": 0.258,
+     "median_days": 4.0
+    },
+    {
+     "gain": 0.1,
+     "prob": 0.097,
+     "median_days": 5.0
+    },
+    {
+     "gain": 0.2,
+     "prob": 0.033,
+     "median_days": 5.0
+    },
+    {
+     "gain": 0.5,
+     "prob": 0.0,
+     "median_days": null
+    }
+   ]
+  },
+  "30": {
+   "n_windows": 2100,
+   "quantiles": {
+    "p5": -0.1334,
+    "p10": -0.108,
+    "p25": -0.0629,
+    "p50": -0.0021,
+    "p75": 0.1035,
+    "p90": 0.2368,
+    "p95": 0.33
+   },
+   "p_loss": 0.507,
+   "targets": [
+    {
+     "gain": 0.05,
+     "prob": 0.596,
+     "median_days": 9.0
+    },
+    {
+     "gain": 0.1,
+     "prob": 0.403,
+     "median_days": 14.0
+    },
+    {
+     "gain": 0.2,
+     "prob": 0.183,
+     "median_days": 16.0
+    },
+    {
+     "gain": 0.5,
+     "prob": 0.012,
+     "median_days": 23.0
+    }
+   ]
+  },
+  "90": {
+   "n_windows": 2040,
+   "quantiles": {
+    "p5": -0.2049,
+    "p10": -0.1771,
+    "p25": -0.0869,
+    "p50": 0.0863,
+    "p75": 0.2496,
+    "p90": 0.4045,
+    "p95": 0.5204
+   },
+   "p_loss": 0.38,
+   "targets": [
+    {
+     "gain": 0.05,
+     "prob": 0.81,
+     "median_days": 14.0
+    },
+    {
+     "gain": 0.1,
+     "prob": 0.699,
+     "median_days": 25.0
+    },
+    {
+     "gain": 0.2,
+     "prob": 0.524,
+     "median_days": 42.0
+    },
+    {
+     "gain": 0.5,
+     "prob": 0.109,
+     "median_days": 60.0
+    }
+   ]
+  }
+ },
+ "test_2024_2025": {
+  "trend_forecast": {
+   "7d": {
+    "pred_p10_p50_p90_pct": [
+     -5.7,
+     -0.0,
+     7.8
+    ],
+    "coverage_10_90": 0.757,
+    "coverage_5_95": 0.865,
+    "pred_p_loss": 0.502,
+    "real_p_loss": 0.548,
+    "real_median_pct": -0.5,
+    "pred_reach_5": 0.265,
+    "real_reach_5": 0.272,
+    "pred_reach_10": 0.074,
+    "real_reach_10": 0.127,
+    "pred_reach_20": 0.021,
+    "real_reach_20": 0.04
+   },
+   "30d": {
+    "pred_p10_p50_p90_pct": [
+     -11.4,
+     0.2,
+     19.4
+    ],
+    "coverage_10_90": 0.745,
+    "coverage_5_95": 0.823,
+    "pred_p_loss": 0.493,
+    "real_p_loss": 0.534,
+    "real_median_pct": -1.0,
+    "pred_reach_5": 0.596,
+    "real_reach_5": 0.616,
+    "pred_reach_10": 0.407,
+    "real_reach_10": 0.407,
+    "pred_reach_20": 0.156,
+    "real_reach_20": 0.217
+   },
+   "90d": {
+    "pred_p10_p50_p90_pct": [
+     -17.9,
+     4.9,
+     32.8
+    ],
+    "coverage_10_90": 0.702,
+    "coverage_5_95": 0.786,
+    "pred_p_loss": 0.424,
+    "real_p_loss": 0.485,
+    "real_median_pct": 0.9,
+    "pred_reach_5": 0.78,
+    "real_reach_5": 0.786,
+    "pred_reach_10": 0.663,
+    "real_reach_10": 0.633,
+    "pred_reach_20": 0.473,
+    "real_reach_20": 0.429
+   }
+  },
+  "trend_frozen_2023_years": {
+   "2024": 13314,
+   "2025": 11798
+  },
+  "coin_planner": {
+   "H1": {
+    "2024": 3164,
+    "2025": 5269
+   },
+   "H3": {
+    "2024": 5079,
+    "2025": 4397
+   },
+   "H7": {
+    "2024": 6521,
+    "2025": 8327
+   }
+  },
+  "coin_planner_auc": {
+   "H1": 0.507,
+   "H3": 0.486,
+   "H7": 0.498
+  },
+  "coin_planner_pred_vs_real_win": {
+   "H1": [
+    0.6079,
+    0.5272
+   ],
+   "H3": [
+    0.6687,
+    0.5081
+   ],
+   "H7": [
+    0.6697,
+    0.5314
+   ]
+  }
+ }
+}

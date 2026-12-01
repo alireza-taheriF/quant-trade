@@ -1,0 +1,386 @@
+{
+ "H1_2024": {
+  "final": 3163.53,
+  "trades": 1761,
+  "max_dd_pct": -72.9,
+  "realized_tp_rate": 0.2402,
+  "predicted_tp_rate": 0.2951,
+  "realized_win_given_resolved": 0.509,
+  "predicted_q": 0.5981,
+  "hours_to_tp_predicted_median": 12.0,
+  "hours_to_tp_realized_median": 12.0,
+  "calibration": [
+   {
+    "bucket": "(0.0, 0.3]",
+    "n": "949",
+    "predicted": "0.228",
+    "realized": "0.202"
+   },
+   {
+    "bucket": "(0.3, 0.4]",
+    "n": "620",
+    "predicted": "0.359",
+    "realized": "0.273"
+   },
+   {
+    "bucket": "(0.4, 0.5]",
+    "n": "191",
+    "predicted": "0.42",
+    "realized": "0.325"
+   },
+   {
+    "bucket": "(0.5, 0.6]",
+    "n": "1",
+    "predicted": "0.506",
+    "realized": "0.0"
+   }
+  ],
+  "band_10_90_coverage": 0.708,
+  "pred_p_loss_mean": 0.498,
+  "realized_loss_share": 0.579
+ },
+ "H1_2025": {
+  "final": 5268.68,
+  "trades": 1588,
+  "max_dd_pct": -53.0,
+  "realized_tp_rate": 0.2393,
+  "predicted_tp_rate": 0.2517,
+  "realized_win_given_resolved": 0.5491,
+  "predicted_q": 0.6186,
+  "hours_to_tp_predicted_median": 12.0,
+  "hours_to_tp_realized_median": 14.0,
+  "calibration": [
+   {
+    "bucket": "(0.0, 0.3]",
+    "n": "1099",
+    "predicted": "0.2",
+    "realized": "0.189"
+   },
+   {
+    "bucket": "(0.3, 0.4]",
+    "n": "395",
+    "predicted": "0.356",
+    "realized": "0.344"
+   },
+   {
+    "bucket": "(0.4, 0.5]",
+    "n": "94",
+    "predicted": "0.418",
+    "realized": "0.383"
+   }
+  ],
+  "band_10_90_coverage": 0.632,
+  "pred_p_loss_mean": 0.547,
+  "realized_loss_share": 0.544
+ },
+ "H1_2024_2025": {
+  "final": 1666.91,
+  "trades": 3349,
+  "max_dd_pct": -86.2,
+  "realized_tp_rate": 0.2398,
+  "predicted_tp_rate": 0.2745,
+  "realized_win_given_resolved": 0.5272,
+  "predicted_q": 0.6079,
+  "hours_to_tp_predicted_median": 12.0,
+  "hours_to_tp_realized_median": 12.0,
+  "calibration": [
+   {
+    "bucket": "(0.0, 0.3]",
+    "n": "2048",
+    "predicted": "0.213",
+    "realized": "0.195"
+   },
+   {
+    "bucket": "(0.3, 0.4]",
+    "n": "1015",
+    "predicted": "0.358",
+    "realized": "0.3"
+   },
+   {
+    "bucket": "(0.4, 0.5]",
+    "n": "285",
+    "predicted": "0.419",
+    "realized": "0.344"
+   },
+   {
+    "bucket": "(0.5, 0.6]",
+    "n": "1",
+    "predicted": "0.506",
+    "realized": "0.0"
+   }
+  ],
+  "band_10_90_coverage": 0.669,
+  "pred_p_loss_mean": 0.521,
+  "realized_loss_share": 0.562
+ },
+ "H3_2024": {
+  "final": 5078.77,
+  "trades": 947,
+  "max_dd_pct": -67.5,
+  "realized_tp_rate": 0.2482,
+  "predicted_tp_rate": 0.3281,
+  "realized_win_given_resolved": 0.5043,
+  "predicted_q": 0.6632,
+  "hours_to_tp_predicted_median": 36.0,
+  "hours_to_tp_realized_median": 36.0,
+  "calibration": [
+   {
+    "bucket": "(0.0, 0.3]",
+    "n": "293",
+    "predicted": "0.218",
+    "realized": "0.167"
+   },
+   {
+    "bucket": "(0.3, 0.4]",
+    "n": "430",
+    "predicted": "0.352",
+    "realized": "0.251"
+   },
+   {
+    "bucket": "(0.4, 0.5]",
+    "n": "212",
+    "predicted": "0.419",
+    "realized": "0.335"
+   },
+   {
+    "bucket": "(0.5, 0.6]",
+    "n": "12",
+    "predicted": "0.538",
+    "realized": "0.583"
+   }
+  ],
+  "band_10_90_coverage": 0.747,
+  "pred_p_loss_mean": 0.448,
+  "realized_loss_share": 0.547
+ },
+ "H3_2025": {
+  "final": 4397.01,
+  "trades": 900,
+  "max_dd_pct": -67.3,
+  "realized_tp_rate": 0.2244,
+  "predicted_tp_rate": 0.289,
+  "realized_win_given_resolved": 0.5114,
+  "predicted_q": 0.6743,
+  "hours_to_tp_predicted_median": 36.0,
+  "hours_to_tp_realized_median": 32.0,
+  "calibration": [
+   {
+    "bucket": "(0.0, 0.3]",
+    "n": "468",
+    "predicted": "0.208",
+    "realized": "0.179"
+   },
+   {
+    "bucket": "(0.3, 0.4]",
+    "n": "290",
+    "predicted": "0.347",
+    "realized": "0.262"
+   },
+   {
+    "bucket": "(0.4, 0.5]",
+    "n": "131",
+    "predicted": "0.426",
+    "realized": "0.282"
+   },
+   {
+    "bucket": "(0.5, 0.6]",
+    "n": "10",
+    "predicted": "0.56",
+    "realized": "0.5"
+   },
+   {
+    "bucket": "(0.6, 1.0]",
+    "n": "1",
+    "predicted": "0.644",
+    "realized": "0.0"
+   }
+  ],
+  "band_10_90_coverage": 0.696,
+  "pred_p_loss_mean": 0.443,
+  "realized_loss_share": 0.537
+ },
+ "H3_2024_2025": {
+  "final": 2387.71,
+  "trades": 1847,
+  "max_dd_pct": -86.6,
+  "realized_tp_rate": 0.2371,
+  "predicted_tp_rate": 0.309,
+  "realized_win_given_resolved": 0.5081,
+  "predicted_q": 0.6687,
+  "hours_to_tp_predicted_median": 36.0,
+  "hours_to_tp_realized_median": 32.0,
+  "calibration": [
+   {
+    "bucket": "(0.0, 0.3]",
+    "n": "759",
+    "predicted": "0.211",
+    "realized": "0.174"
+   },
+   {
+    "bucket": "(0.3, 0.4]",
+    "n": "722",
+    "predicted": "0.35",
+    "realized": "0.256"
+   },
+   {
+    "bucket": "(0.4, 0.5]",
+    "n": "343",
+    "predicted": "0.422",
+    "realized": "0.318"
+   },
+   {
+    "bucket": "(0.5, 0.6]",
+    "n": "22",
+    "predicted": "0.548",
+    "realized": "0.545"
+   },
+   {
+    "bucket": "(0.6, 1.0]",
+    "n": "1",
+    "predicted": "0.644",
+    "realized": "0.0"
+   }
+  ],
+  "band_10_90_coverage": 0.724,
+  "pred_p_loss_mean": 0.446,
+  "realized_loss_share": 0.54
+ },
+ "H7_2024": {
+  "final": 6521.2,
+  "trades": 563,
+  "max_dd_pct": -64.1,
+  "realized_tp_rate": 0.302,
+  "predicted_tp_rate": 0.3859,
+  "realized_win_given_resolved": 0.5152,
+  "predicted_q": 0.6655,
+  "hours_to_tp_predicted_median": 84.0,
+  "hours_to_tp_realized_median": 54.0,
+  "calibration": [
+   {
+    "bucket": "(0.0, 0.3]",
+    "n": "216",
+    "predicted": "0.239",
+    "realized": "0.144"
+   },
+   {
+    "bucket": "(0.3, 0.4]",
+    "n": "102",
+    "predicted": "0.367",
+    "realized": "0.294"
+   },
+   {
+    "bucket": "(0.4, 0.5]",
+    "n": "122",
+    "predicted": "0.441",
+    "realized": "0.393"
+   },
+   {
+    "bucket": "(0.5, 0.6]",
+    "n": "59",
+    "predicted": "0.562",
+    "realized": "0.458"
+   },
+   {
+    "bucket": "(0.6, 1.0]",
+    "n": "64",
+    "predicted": "0.645",
+    "realized": "0.531"
+   }
+  ],
+  "band_10_90_coverage": 0.841,
+  "pred_p_loss_mean": 0.454,
+  "realized_loss_share": 0.552
+ },
+ "H7_2025": {
+  "final": 8326.69,
+  "trades": 492,
+  "max_dd_pct": -55.9,
+  "realized_tp_rate": 0.2581,
+  "predicted_tp_rate": 0.3376,
+  "realized_win_given_resolved": 0.557,
+  "predicted_q": 0.6757,
+  "hours_to_tp_predicted_median": 84.0,
+  "hours_to_tp_realized_median": 60.0,
+  "calibration": [
+   {
+    "bucket": "(0.0, 0.3]",
+    "n": "246",
+    "predicted": "0.221",
+    "realized": "0.183"
+   },
+   {
+    "bucket": "(0.3, 0.4]",
+    "n": "77",
+    "predicted": "0.363",
+    "realized": "0.299"
+   },
+   {
+    "bucket": "(0.4, 0.5]",
+    "n": "103",
+    "predicted": "0.442",
+    "realized": "0.301"
+   },
+   {
+    "bucket": "(0.5, 0.6]",
+    "n": "45",
+    "predicted": "0.552",
+    "realized": "0.489"
+   },
+   {
+    "bucket": "(0.6, 1.0]",
+    "n": "21",
+    "predicted": "0.642",
+    "realized": "0.286"
+   }
+  ],
+  "band_10_90_coverage": 0.806,
+  "pred_p_loss_mean": 0.429,
+  "realized_loss_share": 0.517
+ },
+ "H7_2024_2025": {
+  "final": 5764.19,
+  "trades": 1049,
+  "max_dd_pct": -72.5,
+  "realized_tp_rate": 0.2822,
+  "predicted_tp_rate": 0.3646,
+  "realized_win_given_resolved": 0.5314,
+  "predicted_q": 0.6697,
+  "hours_to_tp_predicted_median": 84.0,
+  "hours_to_tp_realized_median": 56.0,
+  "calibration": [
+   {
+    "bucket": "(0.0, 0.3]",
+    "n": "450",
+    "predicted": "0.229",
+    "realized": "0.164"
+   },
+   {
+    "bucket": "(0.3, 0.4]",
+    "n": "189",
+    "predicted": "0.365",
+    "realized": "0.275"
+   },
+   {
+    "bucket": "(0.4, 0.5]",
+    "n": "221",
+    "predicted": "0.441",
+    "realized": "0.367"
+   },
+   {
+    "bucket": "(0.5, 0.6]",
+    "n": "104",
+    "predicted": "0.558",
+    "realized": "0.471"
+   },
+   {
+    "bucket": "(0.6, 1.0]",
+    "n": "85",
+    "predicted": "0.644",
+    "realized": "0.471"
+   }
+  ],
+  "band_10_90_coverage": 0.829,
+  "pred_p_loss_mean": 0.439,
+  "realized_loss_share": 0.535
+ }
+}

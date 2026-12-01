@@ -18,6 +18,7 @@ import {
   Settings,
   Siren,
   Sun,
+  Target,
   Users,
 } from "lucide-react";
 import { Logo } from "./Logo";
@@ -29,6 +30,7 @@ import { LOW_FUEL_THRESHOLD_USDT } from "../../lib/fees";
 
 const NAV = [
   { href: "/dashboard", label: "داشبورد", icon: LayoutDashboard },
+  { href: "/planner", label: "برنامه سرمایه", icon: Target },
   { href: "/signals", label: "سیگنال‌ها", icon: Activity },
   { href: "/studio", label: "استودیو استراتژی", icon: FlaskConical },
   { href: "/copy", label: "کپی‌ترید", icon: Users },
@@ -42,7 +44,7 @@ const NAV2 = [
 ];
 const MOBILE = [
   { href: "/dashboard", label: "خانه", icon: LayoutDashboard },
-  { href: "/signals", label: "سیگنال", icon: Activity },
+  { href: "/planner", label: "برنامه", icon: Target },
   { href: "/copy", label: "کپی", icon: Users },
   { href: "/portfolio", label: "ربات‌ها", icon: Bot },
   { href: "/wallet", label: "کیف پول", icon: Fuel },
