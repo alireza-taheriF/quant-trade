@@ -1,0 +1,109 @@
+from typing import List, Literal, Optional
+from fastapi import FastAPI
+from pydantic import BaseModel, Field
+
+from engine.formula import (
+    FactorWeights,
+    NewsItem,
+    calculate_trade_pnl,
+    generate_signal,
+    run_backtest,
+)
+
+app = FastAPI(title="Crypto Quant & Strategy Engine", version="1.0.0")
+
+
+class NewsPayload(BaseModel):
+    sentiment: float = Field(..., ge=-1.0, le=1.0)
+    impact: float = Field(..., ge=0.0, le=1.0)
+    hours_ago: float = Field(..., ge=0.0)
+
+
+class WeightsPayload(BaseModel):
+    fundamental: float = Field(..., ge=0.0)
+    technical: float = Field(..., ge=0.0)
+    derivatives: float = Field(..., ge=0.0)
+    news: float = Field(..., ge=0.0)
+    sentiment: float = Field(..., ge=0.0)
+
+
+class AnalyzeRequest(BaseModel):
+    symbol: str
+    current_price: float = Field(..., gt=0)
+    atr: float = Field(..., gt=0)
+    fundamental_score: float = Field(..., ge=0, le=100)
+    technical_score: float = Field(..., ge=0, le=100)
+    derivatives_score: float = Field(..., ge=0, le=100)
+    news_items: List[NewsPayload] = []
+    fear_greed_index: float = Field(..., ge=0, le=100)
+    historical_accuracy_pct: float = Field(..., ge=0, le=100)
+    horizon: Literal["SHORT_TERM", "LONG_TERM"] = "SHORT_TERM"
+    custom_weights: Optional[WeightsPayload] = None
+
+
+class PnLRequest(BaseModel):
+    margin_usd: float = Field(..., gt=0)
+    leverage: int = Field(1, ge=1, le=100)
+    entry_price: float = Field(..., gt=0)
+    target_price: float = Field(..., gt=0)
+    stop_loss: float = Field(..., gt=0)
+    side: Literal["LONG", "SHORT"]
+    market_type: Literal["SPOT", "FUTURES"] = "FUTURES"
+    hold_hours: float = Field(24.0, ge=0)
+
+
+class BacktestRequest(BaseModel):
+    closes: List[float]
+    scores: List[float]
+    initial_capital: float = Field(10000.0, gt=0)
+    entry_threshold: float = 60.0
+    exit_threshold: float = 45.0
+
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+@app.post("/api/v1/analyze")
+def analyze_coin(req: AnalyzeRequest):
+    news = [NewsItem(**n.model_dump()) for n in req.news_items]
+    weights = FactorWeights(**req.custom_weights.model_dump()) if req.custom_weights else None
+    return generate_signal(
+        symbol=req.symbol,
+        current_price=req.current_price,
+        atr=req.atr,
+        fundamental_score=req.fundamental_score,
+        technical_score=req.technical_score,
+        derivatives_score=req.derivatives_score,
+        news_items=news,
+        fear_greed_index=req.fear_greed_index,
+        historical_accuracy_pct=req.historical_accuracy_pct,
+        horizon=req.horizon,
+        custom_weights=weights,
+    )
+
+
+@app.post("/api/v1/calculator/pnl")
+def pnl_calculator(req: PnLRequest):
+    return calculate_trade_pnl(
+        margin_usd=req.margin_usd,
+        leverage=req.leverage,
+        entry_price=req.entry_price,
+        target_price=req.target_price,
+        stop_loss=req.stop_loss,
+        side=req.side,
+        market_type=req.market_type,
+        hold_hours=req.hold_hours,
+    )
+
+
+@app.post("/api/v1/backtest")
+def backtest_strategy(req: BacktestRequest):
+    return run_backtest(
+        closes=req.closes,
+        scores=req.scores,
+        initial_capital=req.initial_capital,
+        entry_threshold=req.entry_threshold,
+        exit_threshold=req.exit_threshold,
+    )
