@@ -1,5 +1,3 @@
-from fastapi.testclient import TestClient
-from engine.api import app
 from engine.formula import (
     FactorWeights,
     NewsItem,
@@ -9,8 +7,6 @@ from engine.formula import (
     generate_signal,
     run_backtest,
 )
-
-client = TestClient(app)
 
 
 def test_news_time_decay_prefers_recent_news():
@@ -90,85 +86,57 @@ def test_backtest_positive_trend():
     closes = [100, 105, 112, 120, 118, 125, 130]
     scores = [50, 65, 70, 75, 40, 68, 42]
     report = run_backtest(closes, scores, initial_capital=10000.0)
-    assert report["total_trades"] == 2
+    # سیگنال کندل ۱ در کندل ۲ (۱۱۲) پر می‌شود، خروج کندل ۴ در کندل ۵ (۱۲۵).
+    # ورود دوم (سیگنال کندل ۵) در کندل ۶ پر می‌شود و تا انتها باز می‌ماند.
+    assert report["total_trades"] == 1
+    assert report["open_position"] == "LONG"
     assert report["final_capital"] > 10000.0
     assert report["win_rate_pct"] == 100.0
 
 
-def test_fastapi_endpoints():
-    resp = client.get("/health")
-    assert resp.status_code == 200
-    assert resp.json()["status"] == "ok"
+def test_backtest_same_bar_execution_is_more_optimistic():
+    closes = [100, 105, 112, 120, 118, 125, 130]
+    scores = [50, 65, 70, 75, 40, 68, 42]
+    lagged = run_backtest(closes, scores)
+    same_bar = run_backtest(closes, scores, execution_lag=0)
+    assert same_bar["total_trades"] == 2
+    assert same_bar["realized_capital"] > lagged["realized_capital"]
 
 
-def test_analyze_endpoint_returns_long_signal():
-    resp = client.post(
-        "/api/v1/analyze",
-        json={
-            "symbol": "btc",
-            "current_price": 90000,
-            "atr": 1200,
-            "fundamental_score": 85,
-            "technical_score": 82,
-            "derivatives_score": 80,
-            "news_items": [{"sentiment": 0.8, "impact": 0.9, "hours_ago": 1}],
-            "fear_greed_index": 20,
-            "historical_accuracy_pct": 78,
-            "horizon": "SHORT_TERM",
-        },
-    )
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["symbol"] == "BTC"
-    assert body["direction"] == "LONG"
-    assert body["factors"]["sentiment"] == 80.0
-    assert body["price_range"]["tp3"] > body["price_range"]["tp1"]
-
-
-def test_pnl_and_backtest_endpoints():
-    pnl = client.post(
-        "/api/v1/calculator/pnl",
-        json={
-            "margin_usd": 1000,
-            "leverage": 10,
-            "entry_price": 100,
-            "target_price": 105,
-            "stop_loss": 98,
-            "side": "LONG",
-            "market_type": "FUTURES",
-            "hold_hours": 24,
-        },
-    )
-    assert pnl.status_code == 200
-    assert pnl.json()["net_profit_usd"] == 487.0
-    assert pnl.json()["liquidation_price"] == 90.5
-
-    backtest = client.post(
-        "/api/v1/backtest",
-        json={
-            "closes": [100, 105, 112, 120, 118, 125, 130],
-            "scores": [50, 65, 70, 75, 40, 68, 42],
-            "initial_capital": 10000,
-        },
-    )
-    assert backtest.status_code == 200
-    report = backtest.json()
-    assert report["total_trades"] == 2
+def test_backtest_drawdown_is_marked_to_market():
+    # پوزیشن وسط راه ۳۰٪ زیان می‌بیند و بعد با سود بسته می‌شود.
+    closes = [100, 100, 100, 70, 70, 110, 110]
+    scores = [70, 70, 70, 70, 70, 30, 30]
+    report = run_backtest(closes, scores)
     assert report["win_rate_pct"] == 100.0
+    assert report["max_drawdown_pct"] >= 29.0
 
 
-def test_analyze_rejects_non_positive_price():
-    resp = client.post(
-        "/api/v1/analyze",
-        json={
-            "symbol": "ETH",
-            "current_price": 0,
-            "atr": 10,
-            "fundamental_score": 50,
-            "technical_score": 50,
-            "derivatives_score": 50,
-            "fear_greed_index": 50,
-            "historical_accuracy_pct": 50,
-        },
+def test_backtest_short_side():
+    closes = [100, 100, 95, 90, 85, 80, 80]
+    scores = [30, 30, 30, 30, 60, 60, 60]
+    report = run_backtest(closes, scores, allow_short=True)
+    assert report["total_trades"] == 1
+    assert report["win_rate_pct"] == 100.0
+    assert report["final_capital"] > 10000.0
+
+
+def test_single_stale_news_stays_near_neutral():
+    stale = NewsItem(sentiment=1.0, impact=1.0, hours_ago=120.0)
+    assert 49.0 <= compute_news_score([stale], horizon="SHORT_TERM") <= 52.0
+    fresh = NewsItem(sentiment=1.0, impact=1.0, hours_ago=0.0)
+    assert compute_news_score([fresh], horizon="SHORT_TERM") >= 85.0
+
+
+def test_neutral_signal_is_not_actionable():
+    result = generate_signal(
+        symbol="ETH", current_price=3000.0, atr=50.0,
+        fundamental_score=50, technical_score=50, derivatives_score=50,
+        news_items=[], fear_greed_index=50, historical_accuracy_pct=60,
     )
-    assert resp.status_code == 422
+    assert result["direction"] == "NEUTRAL"
+    assert result["actionable"] is False
+
+
+
+

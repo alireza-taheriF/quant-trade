@@ -58,6 +58,8 @@ class BacktestRequest(BaseModel):
     initial_capital: float = Field(10000.0, gt=0)
     entry_threshold: float = 60.0
     exit_threshold: float = 45.0
+    allow_short: bool = False
+    execution_lag: int = Field(1, ge=0, le=5)
 
 
 @app.get("/health")
@@ -106,4 +108,6 @@ def backtest_strategy(req: BacktestRequest):
         initial_capital=req.initial_capital,
         entry_threshold=req.entry_threshold,
         exit_threshold=req.exit_threshold,
+        allow_short=req.allow_short,
+        execution_lag=req.execution_lag,
     )
