@@ -2,7 +2,7 @@ version: "3.9"
 
 services:
   postgres:
-    image: timescale/timescaledb:latest-pg16
+    image: timescale/timescaledb:2.17.2-pg16
     container_name: quant_timescaledb
     environment:
       POSTGRES_USER: quant_user
@@ -13,6 +13,8 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql
+      - ./database/settlement.sql:/docker-entrypoint-initdb.d/02_settlement.sql
+      - ./database/timescale.sql:/docker-entrypoint-initdb.d/03_timescale.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U quant_user -d quant_saas"]
       interval: 5s

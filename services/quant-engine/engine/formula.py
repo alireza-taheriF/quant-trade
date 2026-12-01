@@ -54,8 +54,17 @@ def clamp(value: float, low: float = 0.0, high: float = 100.0) -> float:
     return max(low, min(high, value))
 
 
+# وزن «خبر خنثی» فرضی که همیشه در مخرج حاضر است. بدون آن، اگر فقط یک خبر
+# قدیمی وجود داشته باشد، تقسیم بر مجموع وزن‌ها افت زمانی را خنثی می‌کند و همان
+# خبر ۱۰۰ ساعت پیش با شدت کامل روی امتیاز می‌نشیند.
+NEWS_PRIOR_WEIGHT = 0.25
+
+
 def compute_news_score(news_items: List[NewsItem], horizon: Horizon) -> float:
-    """محاسبه امتیاز اخبار (0 تا 100) با ضریب افت زمانی نمایی."""
+    """محاسبه امتیاز اخبار (0 تا 100) با ضریب افت زمانی نمایی.
+
+    هرچه وزن مؤثر اخبار (شدت × افت زمانی) کمتر باشد، امتیاز به ۵۰ نزدیک‌تر می‌ماند.
+    """
     if not news_items:
         return 50.0  # خنثی
 
@@ -72,10 +81,7 @@ def compute_news_score(news_items: List[NewsItem], horizon: Horizon) -> float:
         weighted_sum += sentiment * w
         total_weight += w
 
-    if total_weight == 0:
-        return 50.0
-
-    raw = weighted_sum / total_weight  # بین -1 تا +1
+    raw = weighted_sum / (total_weight + NEWS_PRIOR_WEIGHT)  # بین -1 تا +1
     return round(clamp(50.0 + 50.0 * raw), 2)
 
 
@@ -175,6 +181,8 @@ def generate_signal(
         "symbol": symbol.upper(),
         "horizon": horizon,
         "direction": direction,
+        # برای NEUTRAL رنج قیمت فقط جنبه اطلاعاتی دارد و Auto-Bot نباید آن را اجرا کند.
+        "actionable": direction != "NEUTRAL",
         "total_score": total_score,
         "confidence_score": confidence_score,
         "alignment_score": round(alignment_score, 2),
@@ -270,45 +278,90 @@ def run_backtest(
     entry_threshold: float = 60.0,
     exit_threshold: float = 45.0,
     fee_rate: float = 0.0005,
+    allow_short: bool = False,
+    short_entry_threshold: float = 40.0,
+    short_exit_threshold: float = 55.0,
+    execution_lag: int = 1,
 ) -> Dict:
-    """موتور بک‌تست سریع برای Strategy Studio."""
+    """موتور بک‌تست سریع برای Strategy Studio.
+
+    - امتیاز کندل t فقط بعد از بسته شدن همان کندل معلوم است، پس سفارش روی قیمت
+      کندل t + execution_lag پر می‌شود (پیش‌فرض ۱). اجرا روی همان کندل یعنی
+      نگاه به آینده و نتیجه بک‌تست را خوش‌بینانه می‌کند.
+    - افت سرمایه (Drawdown) روی ارزش لحظه‌ای پوزیشن باز حساب می‌شود، نه فقط
+      هنگام بستن معامله.
+    - پوزیشنی که تا آخر سری باز مانده در equity لحاظ می‌شود ولی معامله بسته‌شده
+      حساب نمی‌شود (open_position در خروجی).
+    """
     if len(closes) != len(scores) or len(closes) < 5:
         raise ValueError("Closes and scores must have equal length >= 5.")
+    if execution_lag < 0:
+        raise ValueError("execution_lag must be >= 0.")
 
     capital = initial_capital
-    in_position = False
+    position = 0  # +1 لانگ، -1 شورت، 0 بدون پوزیشن
     entry_price = 0.0
-    wins = 0
-    losses = 0
-    gross_wins = 0.0
-    gross_losses = 0.0
-    peak_capital = initial_capital
+    wins = losses = 0
+    gross_wins = gross_losses = 0.0
+    peak_equity = initial_capital
     max_drawdown_pct = 0.0
-    equity_curve = [round(capital, 2)]
+    equity_curve: List[float] = []
+    pending: Optional[int] = None  # پوزیشن هدف که در کندل بعدی اجرا می‌شود
+    pending_at = -1
 
-    for price, score in zip(closes, scores):
-        if not in_position and score >= entry_threshold:
-            in_position = True
-            entry_price = price
-        elif in_position and score <= exit_threshold:
-            pnl_pct = (price - entry_price) / entry_price
-            net_pnl = capital * pnl_pct - (capital * fee_rate * 2.0)
+    def fill(target: int, price: float) -> None:
+        nonlocal capital, position, entry_price, wins, losses, gross_wins, gross_losses
+        if position != 0 and target != position:
+            pnl_pct = position * (price - entry_price) / entry_price
+            net_pnl = capital * pnl_pct - capital * fee_rate * 2.0
             capital += net_pnl
-            in_position = False
-
             if net_pnl > 0:
                 wins += 1
                 gross_wins += net_pnl
             else:
                 losses += 1
                 gross_losses += abs(net_pnl)
+            position = 0
+        if target != 0 and position == 0:
+            position = target
+            entry_price = price
 
-            peak_capital = max(peak_capital, capital)
-            dd = ((peak_capital - capital) / peak_capital) * 100.0 if peak_capital > 0 else 0.0
-            max_drawdown_pct = max(max_drawdown_pct, dd)
+    def mark(price: float) -> float:
+        if position == 0:
+            return capital
+        return capital * (1.0 + position * (price - entry_price) / entry_price)
 
-        equity_curve.append(round(capital, 2))
+    for i, (price, score) in enumerate(zip(closes, scores)):
+        if pending is not None and i >= pending_at:
+            target, pending = pending, None
+            fill(target, price)
 
+        # تصمیم بر اساس امتیاز همین کندل، اجرا در کندل بعد
+        desired: Optional[int] = None
+        if position == 0:
+            if score >= entry_threshold:
+                desired = 1
+            elif allow_short and score <= short_entry_threshold:
+                desired = -1
+        elif position == 1 and score <= exit_threshold:
+            desired = -1 if allow_short and score <= short_entry_threshold else 0
+        elif position == -1 and score >= short_exit_threshold:
+            desired = 1 if score >= entry_threshold else 0
+
+        if desired is not None:
+            pending, pending_at = desired, i + execution_lag
+            if execution_lag == 0:
+                # اجرای فوری روی همین قیمت (فقط برای مقایسه؛ دچار نگاه به آینده است)
+                pending = None
+                fill(desired, price)
+
+        equity = mark(price)
+        peak_equity = max(peak_equity, equity)
+        if peak_equity > 0:
+            max_drawdown_pct = max(max_drawdown_pct, (peak_equity - equity) / peak_equity * 100.0)
+        equity_curve.append(round(equity, 2))
+
+    final_equity = mark(closes[-1])
     total_trades = wins + losses
     win_rate = round((wins / total_trades) * 100.0, 2) if total_trades > 0 else 0.0
     profit_factor = (
@@ -319,11 +372,14 @@ def run_backtest(
 
     return {
         "initial_capital": initial_capital,
-        "final_capital": round(capital, 2),
-        "total_return_pct": round(((capital - initial_capital) / initial_capital) * 100.0, 2),
+        "final_capital": round(final_equity, 2),
+        "realized_capital": round(capital, 2),
+        "total_return_pct": round(((final_equity - initial_capital) / initial_capital) * 100.0, 2),
         "total_trades": total_trades,
         "win_rate_pct": win_rate,
         "profit_factor": profit_factor,
         "max_drawdown_pct": round(max_drawdown_pct, 2),
+        "open_position": {0: None, 1: "LONG", -1: "SHORT"}[position],
+        "execution_lag": execution_lag,
         "equity_curve": equity_curve,
     }

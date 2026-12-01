@@ -35,7 +35,9 @@ Copyright © 2026 Alireza Taheri
 docker compose up -d
 ```
 
-Postgres (TimescaleDB) روی پورت `5432` و Redis روی `6379` بالا می‌آید. اسکیما هنگام اولین ساخت volume از `database/schema.sql` اجرا می‌شود.
+Postgres (TimescaleDB) روی پورت `5432` و Redis روی `6379` بالا می‌آید. هنگام اولین ساخت volume سه فایل به ترتیب اجرا می‌شوند: `database/schema.sql` (جدول‌ها)، `database/settlement.sql` (تسویه اتمیک HWM و شارژ Fuel)، و `database/timescale.sql` (Hypertable، فشرده‌سازی و کندل‌های 1h/4h/1d).
+
+بازبینی فنی RFC و تصمیم‌های معماری در [`docs/rfc-review.md`](docs/rfc-review.md) است.
 
 ```text
 user: quant_user
@@ -74,7 +76,14 @@ npm install
 npm test
 ```
 
-Quant Engine باید ۱۰ تست و Execution Core باید ۸ تست (تسویه، ریسک، رمزنگاری، و کانکتور صرافی) را سبز کند.
+Quant Engine باید ۱۵ تست (۱۱ هسته + ۴ API) و Execution Core باید ۲۰ تست (تسویه، ریسک، رمزنگاری، کانکتور صرافی، و همگام‌سازی دفتر) را سبز کند.
+
+تست تسویه اتمیک روی Postgres (توابع `settle_trade` و `credit_fuel`):
+
+```bash
+docker compose up -d
+make test-db
+```
 
 ## اجرای API
 

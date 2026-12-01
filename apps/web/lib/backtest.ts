@@ -9,7 +9,11 @@ export interface BacktestReport {
   closes: number[];
 }
 
-/** همان حلقه بک‌تست موتور پایتون، برای دکمه آنی استودیو. */
+/**
+ * همان حلقه بک‌تست موتور پایتون (فقط لانگ)، برای دکمه آنی استودیو.
+ * سفارش در کندل بعد از سیگنال پر می‌شود (بدون نگاه به آینده) و افت سرمایه
+ * روی ارزش لحظه‌ای پوزیشن باز حساب می‌شود.
+ */
 export function runBacktest(
   closes: number[],
   scores: number[],
@@ -31,14 +35,19 @@ export function runBacktest(
   let grossLosses = 0;
   let peak = initialCapital;
   let maxDrawdown = 0;
+  let pending: "ENTER" | "EXIT" | null = null;
+
+  const mark = (price: number) =>
+    inPosition ? capital * (1 + (price - entryPrice) / entryPrice) : capital;
 
   for (let i = 0; i < closes.length; i += 1) {
     const price = closes[i];
     const score = scores[i];
-    if (!inPosition && score >= entryThreshold) {
+
+    if (pending === "ENTER" && !inPosition) {
       inPosition = true;
       entryPrice = price;
-    } else if (inPosition && score <= exitThreshold) {
+    } else if (pending === "EXIT" && inPosition) {
       const pnlPct = (price - entryPrice) / entryPrice;
       const netPnl = capital * pnlPct - capital * feeRate * 2;
       capital += netPnl;
@@ -50,20 +59,26 @@ export function runBacktest(
         losses += 1;
         grossLosses += Math.abs(netPnl);
       }
-      peak = Math.max(peak, capital);
-      const dd = peak > 0 ? ((peak - capital) / peak) * 100 : 0;
-      maxDrawdown = Math.max(maxDrawdown, dd);
     }
+    pending = null;
+
+    if (!inPosition && score >= entryThreshold) pending = "ENTER";
+    else if (inPosition && score <= exitThreshold) pending = "EXIT";
+
+    const equity = mark(price);
+    peak = Math.max(peak, equity);
+    if (peak > 0) maxDrawdown = Math.max(maxDrawdown, ((peak - equity) / peak) * 100);
   }
 
+  const finalEquity = mark(closes[closes.length - 1]);
   const totalTrades = wins + losses;
   const profitFactor =
     grossLosses > 0 ? grossWins / grossLosses : grossWins > 0 ? 99.99 : 0;
 
   return {
     initialCapital,
-    finalCapital: round2(capital),
-    totalReturnPct: round2(((capital - initialCapital) / initialCapital) * 100),
+    finalCapital: round2(finalEquity),
+    totalReturnPct: round2(((finalEquity - initialCapital) / initialCapital) * 100),
     totalTrades,
     winRatePct: totalTrades > 0 ? round2((wins / totalTrades) * 100) : 0,
     profitFactor: round2(profitFactor),

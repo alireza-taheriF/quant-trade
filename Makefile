@@ -1,4 +1,4 @@
-.PHONY: up test test-quant test-execution
+.PHONY: up test test-quant test-execution test-db
 
 up:
 	docker compose up -d
@@ -10,3 +10,8 @@ test-quant:
 
 test-execution:
 	cd services/execution-engine && npm test
+
+# نیاز به Postgres در حال اجرا (مثلاً docker compose up -d) دارد
+test-db:
+	cd database && PGPASSWORD=quant_strong_password psql -v ON_ERROR_STOP=1 \
+		-h localhost -U quant_user -d quant_saas -f tests/settlement_test.sql

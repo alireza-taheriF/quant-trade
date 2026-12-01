@@ -112,8 +112,12 @@ export function createTelegramBot(token: string = BOT_TOKEN) {
 
   bot.callbackQuery("panic_execute", async (ctx) => {
     await ctx.answerCallbackQuery("در حال ارسال دستور بستن...");
-    // در محیط عملیاتی اینجا صف Redis برای panicCloseAllPositions صدا زده می‌شود
-    await ctx.reply("🚨 دستور Panic Close ثبت شد. تمام پوزیشن‌های باز شما بسته شدند و کپی‌ترید متوقف گردید.");
+    // TODO: Job با اولویت بالا در صف panic-close (BullMQ) قرار بگیرد. execution-engine بعد
+    // از اجرا نتیجه واقعی (closedSymbols و failed) را برای همین chat_id می‌فرستد.
+    // تا آن پیام نیامده، هرگز نگوییم پوزیشن‌ها بسته شده‌اند.
+    await ctx.reply(
+      "🚨 دستور Panic Close ثبت شد و در حال اجراست.\nگزارش دقیق پوزیشن‌های بسته‌شده (و هر نمادی که بسته نشد) تا چند ثانیه دیگر همین‌جا ارسال می‌شود."
+    );
   });
 
   bot.callbackQuery("panic_cancel", async (ctx) => {
