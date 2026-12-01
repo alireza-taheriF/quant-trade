@@ -5,6 +5,7 @@ from typing import List, Literal, Optional
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
+from engine.trend import trend_allocation
 from engine.formula import (
     FactorWeights,
     NewsItem,
@@ -131,3 +132,18 @@ def backtest_strategy(req: BacktestRequest):
         allow_short=req.allow_short,
         execution_lag=req.execution_lag,
     )
+
+
+class TrendRequest(BaseModel):
+    btc_closes: List[float] = Field(..., min_length=200)
+    eth_closes: List[float] = Field(..., min_length=200)
+
+
+@app.post("/api/v1/trend/allocation", dependencies=[Depends(require_api_key)])
+def trend(req: TrendRequest):
+    """وزن امروز ربات روند BTC/ETH از قیمت‌های بسته شدن روزانه (قدیمی به جدید، هم‌تراز)."""
+    if len(req.btc_closes) != len(req.eth_closes):
+        raise HTTPException(status_code=422, detail="closes must be aligned")
+    if min(req.btc_closes + req.eth_closes) <= 0:
+        raise HTTPException(status_code=422, detail="prices must be positive")
+    return trend_allocation(req.btc_closes, req.eth_closes)

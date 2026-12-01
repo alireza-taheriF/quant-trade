@@ -90,8 +90,8 @@ const HANDLERS: Record<string, (u: SessionUser, b: Body) => Promise<Record<strin
     const id = await tx(async (c) => {
       const r = await c.query(
         `INSERT INTO copy_subscriptions (follower_id, source_type, master_id, strategy_id, exchange_key_id, market_type,
-                allocation_pct, max_leverage, daily_stop_loss_pct, max_slippage_pct, min_confidence, name)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id`,
+                allocation_pct, max_leverage, daily_stop_loss_pct, max_slippage_pct, min_confidence, name, bot_kind)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
         [
           u.id,
           source,
@@ -105,6 +105,7 @@ const HANDLERS: Record<string, (u: SessionUser, b: Body) => Promise<Record<strin
           clampNum(b.maxSlippagePct, 0.1, 2, 0.5),
           source === "AUTO_BOT" ? clampNum(b.minConfidence, 0, 95, 55) : 0,
           String(b.name ?? "").slice(0, 120),
+          source === "AUTO_BOT" && b.botKind === "TREND" ? "TREND" : "SIGNALS",
         ]
       );
       await c.query(`INSERT INTO hwm_trackers (subscription_id) VALUES ($1)`, [r.rows[0].id]);

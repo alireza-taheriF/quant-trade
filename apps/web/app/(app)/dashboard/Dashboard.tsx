@@ -254,7 +254,7 @@ export function Dashboard() {
           </span>
           <span className="text-sm">
             <b className="block">Auto-Bot سیستم</b>
-            <span className="text-xs text-muted">اجرای خودکار سیگنال‌ها • کارمزد ۱۵٪ سود جدید</span>
+            <span className="text-xs text-muted">ربات روند BTC/ETH • کارمزد ۱۵٪ سود جدید</span>
           </span>
         </Link>
         <Link href="/copy" className="card flex items-center gap-3 p-4 transition hover:border-brand/40">

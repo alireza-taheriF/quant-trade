@@ -23,7 +23,7 @@ export function SubscribeModal({
   const { account, act, toast, mode } = useStore();
   const isAuto = !master;
   const strategies = account.strategies;
-  const [stratId, setStratId] = useState<string>(strategyId ?? "default");
+  const [stratId, setStratId] = useState<string>(strategyId ?? "trend");
   const [exchangeId, setExchangeId] = useState(account.exchanges[0]?.id ?? "");
   const [market, setMarket] = useState<"SPOT" | "FUTURES">(master?.market ?? "FUTURES");
   const [alloc, setAlloc] = useState(25);
@@ -47,7 +47,8 @@ export function SubscribeModal({
   const exampleMargin = ex ? proportionalMargin(10000, 800, ex.balanceUsdt, alloc) : 0;
   const strategyName = useMemo(() => {
     if (master) return master.name;
-    if (stratId === "default") return "Auto-Bot • استراتژی پیش‌فرض";
+    if (stratId === "trend") return "ربات روند BTC/ETH";
+    if (stratId === "default") return "Auto-Bot • سیگنال‌های ۵لایه";
     return `Auto-Bot • ${strategies.find((s) => s.id === stratId)?.name ?? "استراتژی شخصی"}`;
   }, [master, stratId, strategies]);
 
@@ -61,7 +62,7 @@ export function SubscribeModal({
       id: uid(),
       source: isAuto ? "AUTO_BOT" : "MASTER",
       masterId: master?.id,
-      strategyId: isAuto && stratId !== "default" ? stratId : undefined,
+      strategyId: isAuto && stratId !== "default" && stratId !== "trend" ? stratId : undefined,
       name: strategyName,
       exchangeId: ex.id,
       market,
@@ -69,7 +70,7 @@ export function SubscribeModal({
       dailyStopPct: dailyStop,
       maxSlippagePct: slip,
       maxLeverage: market === "SPOT" ? 1 : Math.min(maxLev, levCap),
-      minConfidence: isAuto ? minConf : 0,
+      minConfidence: isAuto && stratId !== "trend" ? minConf : 0,
       status: "ACTIVE",
       cumulativePnl: 0,
       hwm: 0,
@@ -77,7 +78,7 @@ export function SubscribeModal({
       createdAt: Date.now(),
     };
     setBusy(true);
-    const r = await act("createSub", { sub, ...sub });
+    const r = await act("createSub", { sub, ...sub, botKind: isAuto && stratId === "trend" ? "TREND" : "SIGNALS" });
     setBusy(false);
     if (!r.ok) {
       toast(ERROR_FA[r.error ?? ""] ?? "فعال‌سازی انجام نشد", "err");
@@ -106,7 +107,8 @@ export function SubscribeModal({
               <div>
                 <label className="label">استراتژی</label>
                 <select className="input" value={stratId} onChange={(e) => setStratId(e.target.value)}>
-                  <option value="default">پیش‌فرض سیستم (وزن‌های موتور)</option>
+                  <option value="trend">ربات روند BTC/ETH (پیشنهادی؛ هر سال ۲۰۲۱–۲۰۲۶ در بک‌تست مثبت)</option>
+                  <option value="default">سیگنال‌های ۵لایه تک‌کوین (نرخ برد واقعی حدود ۵۲٪)</option>
                   {strategies.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}
@@ -114,7 +116,7 @@ export function SubscribeModal({
                   ))}
                 </select>
               </div>
-              <Slider
+              {stratId !== "trend" && <Slider
                 label="حداقل نرخ برد واقعی سیگنال"
                 value={minConf}
                 onChange={setMinConf}
@@ -123,7 +125,7 @@ export function SubscribeModal({
                 step={1}
                 display={fmtPct(minConf, 0)}
                 hint="ربات فقط سیگنال‌هایی را اجرا می‌کند که نرخ برد واقعی سیگنال‌های مشابهشان در ۱۲ ماه اخیر بالاتر از این عدد بوده است."
-              />
+              />}
             </div>
           )}
 

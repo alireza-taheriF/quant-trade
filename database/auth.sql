@@ -87,3 +87,7 @@ CREATE TABLE IF NOT EXISTS fuel_charges (
     amount_usdt NUMERIC(20,6) NOT NULL CHECK (amount_usdt > 0),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- نوع Auto-Bot: TREND = ربات روند BTC/ETH (engine/trend.py)، SIGNALS = سیگنال‌های ۵لایه تک‌کوین
+ALTER TABLE copy_subscriptions
+    ADD COLUMN IF NOT EXISTS bot_kind VARCHAR(10) NOT NULL DEFAULT 'SIGNALS' CHECK (bot_kind IN ('TREND', 'SIGNALS'));

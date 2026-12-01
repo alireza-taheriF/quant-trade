@@ -103,3 +103,15 @@ def test_analyze_rejects_non_positive_price():
         },
     )
     assert resp.status_code == 422
+
+
+def test_trend_endpoint():
+    import numpy as np
+    up = list(np.linspace(100, 200, 260))
+    down = list(np.linspace(200, 100, 260))
+    r = client.post("/api/v1/trend/allocation", json={"btc_closes": up, "eth_closes": down})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["btc_weight"] > 0 > body["eth_weight"]
+    assert anon.post("/api/v1/trend/allocation", json={"btc_closes": up, "eth_closes": down}).status_code == 401
+    assert client.post("/api/v1/trend/allocation", json={"btc_closes": up[:50], "eth_closes": down[:50]}).status_code == 422
