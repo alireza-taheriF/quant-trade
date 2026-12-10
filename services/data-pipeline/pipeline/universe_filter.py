@@ -120,7 +120,7 @@ def liquidity(md: MarketData, exchanges: list[str], symbols: list[str], cfg: Uni
         for s in symbols:
             sym = md.symbol(s)
             m = markets.get(sym)
-            if not m or m.get("active") is False:
+            if m is None or m.get("active") is False:
                 continue
             t = tickers.get(sym) or {}
             bid, ask = t.get("bid"), t.get("ask")

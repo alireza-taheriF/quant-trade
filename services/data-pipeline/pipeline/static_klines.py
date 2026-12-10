@@ -21,7 +21,7 @@ SYMBOLS = (
     "BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "BNBUSDT",
     "ADAUSDT", "DOGEUSDT", "AVAXUSDT", "LINKUSDT", "DOTUSDT",
 )
-INTERVALS = {"15m": "15min", "30m": "30min", "1h": "1h"}
+INTERVALS = {"15m": "15min", "30m": "30min", "1h": "1h", "4h": "4h", "1d": "1D"}
 COLS = [
     "open_time", "open", "high", "low", "close", "volume", "close_time",
     "quote_volume", "trades", "taker_buy_base", "taker_buy_quote", "ignore",

@@ -1,0 +1,378 @@
+{
+ "prereg_sha256": "a056f79ea3823bd4a7c9c87b78da6086f8065c29f04074bd17a2ca22da1aeb7e",
+ "data": {
+  "symbols": [
+   "ADA",
+   "AVAX",
+   "BNB",
+   "BTC",
+   "DOGE",
+   "DOT",
+   "ETH",
+   "LINK",
+   "SOL",
+   "XRP"
+  ],
+  "h4_last": "2026-12-09 12:00:00+00:00"
+ },
+ "chosen": {
+  "primary": "breakout55",
+  "horizon_bars": 12,
+  "margin": 0.0,
+  "tp_atr": 3.0,
+  "tp_floor": 0.03,
+  "rr": 2.0,
+  "target_gross_edge": 0.009,
+  "wf_start": "2021-01-01",
+  "min_train": 300,
+  "embargo_days": 2,
+  "use_regime": true,
+  "max_positions": 5,
+  "alloc": 0.2,
+  "fee": 0.001,
+  "slippage": 0.0005,
+  "initial": 10000.0,
+  "seed": 7
+ },
+ "n_trials": 13,
+ "dev": {
+  "trades": 108,
+  "win_rate_pct": 50.0,
+  "tp_hit_pct": 37.04,
+  "profit_factor": 1.565,
+  "gross_edge_pct": 2.604,
+  "net_edge_pct": 2.296,
+  "net_pnl": 5957.02,
+  "final_equity": 15957.02,
+  "max_dd_pct": -13.05,
+  "sharpe_daily_ann": 2.318,
+  "period": [
+   "2021-01-01",
+   "2024-07-01"
+  ],
+  "candidates": 2073,
+  "taken_signals": 173,
+  "dsr": {
+   "dsr": 0.5318,
+   "sr": 0.12135,
+   "sr0": 0.11743,
+   "n_trials": 12,
+   "T_days": 310
+  },
+  "acceptance": {
+   "gross_edge": true,
+   "profit_factor": true,
+   "max_drawdown": true,
+   "deflated_sharpe": false,
+   "net_pnl_positive": true
+  }
+ },
+ "confirm": {
+  "trades": 2,
+  "win_rate_pct": 0.0,
+  "tp_hit_pct": 0.0,
+  "profit_factor": 0.0,
+  "gross_edge_pct": -2.583,
+  "net_edge_pct": -2.875,
+  "net_pnl": -114.7,
+  "final_equity": 9885.3,
+  "max_dd_pct": -2.0,
+  "sharpe_daily_ann": -0.488,
+  "period": [
+   "2024-07-01",
+   "2026-12-09"
+  ],
+  "candidates": 1337,
+  "taken_signals": 2,
+  "dsr": {
+   "dsr": 0.0006,
+   "sr": -0.02555,
+   "sr0": 0.11903,
+   "n_trials": 13,
+   "T_days": 410
+  },
+  "acceptance": {
+   "gross_edge": false,
+   "profit_factor": false,
+   "max_drawdown": true,
+   "deflated_sharpe": false,
+   "net_pnl_positive": false
+  }
+ },
+ "btc_hold_final": {
+  "dev": 21439.7,
+  "confirm": 7460.56
+ },
+ "candidates_regime_on_pct": {
+  "dev": 52.8,
+  "confirm": 42.1
+ },
+ "total_trades": 110,
+ "accept_for_paper_trading": false,
+ "all_dev_trials": [
+  {
+   "trial": 1,
+   "primary": "breakout20",
+   "H": 6,
+   "margin": 0.0,
+   "trades": 16,
+   "win_rate_pct": 31.25,
+   "tp_hit_pct": 12.5,
+   "profit_factor": 0.485,
+   "gross_edge_pct": -1.361,
+   "net_edge_pct": -1.657,
+   "net_pnl": -525.16,
+   "final_equity": 9474.84,
+   "max_dd_pct": -7.37,
+   "sharpe_daily_ann": -1.99,
+   "period": [
+    "2021-01-01",
+    "2024-07-01"
+   ],
+   "candidates": 3427,
+   "taken_signals": 19
+  },
+  {
+   "trial": 2,
+   "primary": "breakout20",
+   "H": 6,
+   "margin": 0.03,
+   "trades": 16,
+   "win_rate_pct": 31.25,
+   "tp_hit_pct": 12.5,
+   "profit_factor": 0.485,
+   "gross_edge_pct": -1.361,
+   "net_edge_pct": -1.657,
+   "net_pnl": -525.16,
+   "final_equity": 9474.84,
+   "max_dd_pct": -7.37,
+   "sharpe_daily_ann": -1.99,
+   "period": [
+    "2021-01-01",
+    "2024-07-01"
+   ],
+   "candidates": 3427,
+   "taken_signals": 19
+  },
+  {
+   "trial": 3,
+   "primary": "breakout20",
+   "H": 12,
+   "margin": 0.0,
+   "trades": 68,
+   "win_rate_pct": 48.53,
+   "tp_hit_pct": 29.41,
+   "profit_factor": 1.346,
+   "gross_edge_pct": 1.571,
+   "net_edge_pct": 1.267,
+   "net_pnl": 1727.82,
+   "final_equity": 11727.82,
+   "max_dd_pct": -15.77,
+   "sharpe_daily_ann": 1.158,
+   "period": [
+    "2021-01-01",
+    "2024-07-01"
+   ],
+   "candidates": 3427,
+   "taken_signals": 96
+  },
+  {
+   "trial": 4,
+   "primary": "breakout20",
+   "H": 12,
+   "margin": 0.03,
+   "trades": 38,
+   "win_rate_pct": 55.26,
+   "tp_hit_pct": 36.84,
+   "profit_factor": 1.783,
+   "gross_edge_pct": 2.571,
+   "net_edge_pct": 2.264,
+   "net_pnl": 1796.16,
+   "final_equity": 11796.16,
+   "max_dd_pct": -7.69,
+   "sharpe_daily_ann": 1.438,
+   "period": [
+    "2021-01-01",
+    "2024-07-01"
+   ],
+   "candidates": 3427,
+   "taken_signals": 52
+  },
+  {
+   "trial": 5,
+   "primary": "breakout55",
+   "H": 6,
+   "margin": 0.0,
+   "trades": 9,
+   "win_rate_pct": 44.44,
+   "tp_hit_pct": 44.44,
+   "profit_factor": 1.67,
+   "gross_edge_pct": 2.236,
+   "net_edge_pct": 1.93,
+   "net_pnl": 339.75,
+   "final_equity": 10339.75,
+   "max_dd_pct": -2.26,
+   "sharpe_daily_ann": 1.363,
+   "period": [
+    "2021-01-01",
+    "2024-07-01"
+   ],
+   "candidates": 2073,
+   "taken_signals": 12
+  },
+  {
+   "trial": 6,
+   "primary": "breakout55",
+   "H": 6,
+   "margin": 0.03,
+   "trades": 9,
+   "win_rate_pct": 44.44,
+   "tp_hit_pct": 44.44,
+   "profit_factor": 1.67,
+   "gross_edge_pct": 2.236,
+   "net_edge_pct": 1.93,
+   "net_pnl": 339.75,
+   "final_equity": 10339.75,
+   "max_dd_pct": -2.26,
+   "sharpe_daily_ann": 1.363,
+   "period": [
+    "2021-01-01",
+    "2024-07-01"
+   ],
+   "candidates": 2073,
+   "taken_signals": 12
+  },
+  {
+   "trial": 7,
+   "primary": "breakout55",
+   "H": 12,
+   "margin": 0.0,
+   "trades": 108,
+   "win_rate_pct": 50.0,
+   "tp_hit_pct": 37.04,
+   "profit_factor": 1.565,
+   "gross_edge_pct": 2.604,
+   "net_edge_pct": 2.296,
+   "net_pnl": 5957.02,
+   "final_equity": 15957.02,
+   "max_dd_pct": -13.05,
+   "sharpe_daily_ann": 2.318,
+   "period": [
+    "2021-01-01",
+    "2024-07-01"
+   ],
+   "candidates": 2073,
+   "taken_signals": 173
+  },
+  {
+   "trial": 8,
+   "primary": "breakout55",
+   "H": 12,
+   "margin": 0.03,
+   "trades": 34,
+   "win_rate_pct": 44.12,
+   "tp_hit_pct": 32.35,
+   "profit_factor": 1.183,
+   "gross_edge_pct": 1.261,
+   "net_edge_pct": 0.958,
+   "net_pnl": 579.68,
+   "final_equity": 10579.68,
+   "max_dd_pct": -12.34,
+   "sharpe_daily_ann": 0.436,
+   "period": [
+    "2021-01-01",
+    "2024-07-01"
+   ],
+   "candidates": 2073,
+   "taken_signals": 43
+  },
+  {
+   "trial": 9,
+   "primary": "pullback",
+   "H": 6,
+   "margin": 0.0,
+   "trades": 13,
+   "win_rate_pct": 53.85,
+   "tp_hit_pct": 7.69,
+   "profit_factor": 1.42,
+   "gross_edge_pct": 0.97,
+   "net_edge_pct": 0.667,
+   "net_pnl": 165.0,
+   "final_equity": 10165.0,
+   "max_dd_pct": -2.48,
+   "sharpe_daily_ann": 1.233,
+   "period": [
+    "2021-01-01",
+    "2024-07-01"
+   ],
+   "candidates": 1882,
+   "taken_signals": 24
+  },
+  {
+   "trial": 10,
+   "primary": "pullback",
+   "H": 6,
+   "margin": 0.03,
+   "trades": 11,
+   "win_rate_pct": 45.45,
+   "tp_hit_pct": 9.09,
+   "profit_factor": 1.348,
+   "gross_edge_pct": 0.96,
+   "net_edge_pct": 0.657,
+   "net_pnl": 136.32,
+   "final_equity": 10136.32,
+   "max_dd_pct": -2.28,
+   "sharpe_daily_ann": 0.946,
+   "period": [
+    "2021-01-01",
+    "2024-07-01"
+   ],
+   "candidates": 1882,
+   "taken_signals": 17
+  },
+  {
+   "trial": 11,
+   "primary": "pullback",
+   "H": 12,
+   "margin": 0.0,
+   "trades": 5,
+   "win_rate_pct": 60.0,
+   "tp_hit_pct": 40.0,
+   "profit_factor": 2.289,
+   "gross_edge_pct": 4.215,
+   "net_edge_pct": 3.903,
+   "net_pnl": 379.42,
+   "final_equity": 10379.42,
+   "max_dd_pct": -2.81,
+   "sharpe_daily_ann": 1.358,
+   "period": [
+    "2021-01-01",
+    "2024-07-01"
+   ],
+   "candidates": 1882,
+   "taken_signals": 6
+  },
+  {
+   "trial": 12,
+   "primary": "pullback",
+   "H": 12,
+   "margin": 0.03,
+   "trades": 5,
+   "win_rate_pct": 60.0,
+   "tp_hit_pct": 40.0,
+   "profit_factor": 2.289,
+   "gross_edge_pct": 4.215,
+   "net_edge_pct": 3.903,
+   "net_pnl": 379.42,
+   "final_equity": 10379.42,
+   "max_dd_pct": -2.81,
+   "sharpe_daily_ann": 1.358,
+   "period": [
+    "2021-01-01",
+    "2024-07-01"
+   ],
+   "candidates": 1882,
+   "taken_signals": 6
+  }
+ ]
+}

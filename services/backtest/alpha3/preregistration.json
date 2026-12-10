@@ -1,0 +1,51 @@
+{
+ "_doc": "پیش‌ثبت فاز ۳. قبل از اجرای هر آزمایش قفل و هش شده است. تغییر هر مقدار بعد از دیدن نتیجه ممنوع است (قانون ضد Overfitting).",
+ "registered_at": "2026-12-10",
+ "data": {
+  "store": "OhlcvStore(<root>, 'binance') — هر نمادی که 4h و 1d دارد",
+  "candidate_start": "2020-01-01",
+  "warmup_load_start": "2019-01-01",
+  "universe": {"top_n": 100, "min_volume_usd": 20000000, "min_history_days": 90}
+ },
+ "periods": {
+  "train_only": ["2020-01-01", "2021-01-01"],
+  "dev": ["2021-01-01", "2024-07-01"],
+  "confirm": ["2024-07-01", "2026-12-09"],
+  "_note": "انتخاب پیکربندی فقط با معیارهای DEV. CONFIRM فقط یک بار برای پیکربندی انتخاب‌شده اجرا می‌شود. سال 2025-12 تا 2026-12 در فاز ۱ دیده شده (با مدل دیگر)؛ آزمون واقعی Paper Trading رو به جلو است."
+ },
+ "fixed": {
+  "barriers": {"tp_atr": 3.0, "tp_floor": 0.03, "rr": 2.0, "sl": "tp / rr"},
+  "costs_per_side": {"fee": 0.001, "slippage": 0.0005},
+  "target_gross_edge": 0.009,
+  "decision": "regime_on AND p_calibrated >= (0.009 + SL) / (TP + SL) + margin",
+  "portfolio": {"initial_usd": 10000, "max_positions": 5, "alloc_per_position": 0.2, "spot_long_only": true},
+  "model": "HistGradientBoostingClassifier(max_iter=200, lr=0.05, max_leaf_nodes=15, l2=1.0) + Isotonic calibration, quarterly purged walk-forward, embargo 2 days, uniqueness sample weights"
+ },
+ "grid": {
+  "primary": ["breakout20", "breakout55", "pullback"],
+  "horizon_bars": [6, 12],
+  "margin": [0.0, 0.03],
+  "_count": 12
+ },
+ "selection_rule": "بیشترین Sharpe روزانه سالانه DEV بین پیکربندی‌هایی که در DEV دست‌کم ۶۰ معامله دارند. تساوی: افق کوتاه‌تر، سپس margin بزرگ‌تر.",
+ "trial_budget": {"max": 50, "planned": 13, "_note": "۱۲ پیکربندی DEV + ۱ اجرای CONFIRM پیکربندی انتخاب‌شده"},
+ "acceptance_for_paper_trading": {
+  "_note": "همه باید برقرار باشند، هم در DEV و هم در CONFIRM (جدا)، وگرنه Paper Trading شروع نمی‌شود و به فاز طراحی برمی‌گردیم.",
+  "gross_edge_per_trade_min": 0.009,
+  "net_profit_factor_min": 1.3,
+  "max_drawdown_max": 0.15,
+  "trades_min_total_dev_plus_confirm": 150,
+  "deflated_sharpe_min": 0.95,
+  "net_pnl_positive": true
+ },
+ "acceptance_for_paper_to_live_1000": {
+  "_note": "بعد از شروع Paper Trading با همان runner و هزینه ۰٫۳٪ رفت‌وبرگشت.",
+  "min_duration_days": 90,
+  "min_trades": 60,
+  "gross_edge_per_trade_min": 0.006,
+  "net_profit_factor_min": 1.2,
+  "max_drawdown_max": 0.10,
+  "kill_switch_triggers_max": 0,
+  "live_vs_backtest_win_rate_gap_max_pp": 10
+ }
+}
