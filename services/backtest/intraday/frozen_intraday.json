@@ -1,0 +1,16 @@
+{
+ "_doc": "تنظیمات منجمد بک‌تست کور درون‌روزی. همه انتخاب‌ها فقط روی داده قبل از holdout_start (توسعه: 1h از 2022-09، 30m از 2024-07، 15m از 2025-05) و با معیار شارپ توسعه گرفته شد. 15m و 30m در توسعه هم ضعیف بودند؛ فقط برای دیدن نتیجه اجرا می‌شوند.",
+ "holdout_start": "2025-12-09",
+ "holdout_end": "2026-12-09",
+ "timeframes": {
+  "1h":  {"dev_sharpe": 0.92, "dev_final_usd": 17299,
+          "model": {"hold_bars": 4, "entry_quantile": 0.97, "train_months": 12, "long_only": false, "shock_filter": true},
+          "sim":   {"hold_bars": 4, "entry": "maker", "stop_atr": 1.5, "stop_sqrt_h": true, "max_positions": 5, "alloc": 0.2, "leverage": 1.0, "fee": 0.0005, "slippage": 0.0002, "maker_fee": 0.0002}},
+  "30m": {"dev_sharpe": 0.48, "dev_final_usd": 11169,
+          "model": {"hold_bars": 8, "entry_quantile": 0.97, "train_months": 12, "long_only": true, "shock_filter": true},
+          "sim":   {"hold_bars": 8, "entry": "maker", "stop_atr": 1.5, "stop_sqrt_h": true, "max_positions": 5, "alloc": 0.2, "leverage": 1.0, "fee": 0.0005, "slippage": 0.0002, "maker_fee": 0.0002}},
+  "15m": {"dev_sharpe": -1.01, "dev_final_usd": 8523,
+          "model": {"hold_bars": 4, "entry_quantile": 0.97, "train_months": 0, "long_only": false, "shock_filter": true},
+          "sim":   {"hold_bars": 4, "entry": "maker", "stop_atr": 1.5, "stop_sqrt_h": true, "max_positions": 5, "alloc": 0.2, "leverage": 1.0, "fee": 0.0005, "slippage": 0.0002, "maker_fee": 0.0002}}
+ }
+}

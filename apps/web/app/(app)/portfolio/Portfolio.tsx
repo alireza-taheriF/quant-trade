@@ -34,6 +34,15 @@ export function Portfolio() {
     else toast(`وضعیت ربات: ${STATUS[status].label}`);
   };
 
+  const [resume, setResume] = useState<Subscription | null>(null);
+  const call = async (action: string, payload: Record<string, unknown>, ok: string) => {
+    const r = await act(action, payload);
+    if (!r.ok) toast(ERROR_FA[r.error ?? ""] ?? "انجام نشد", "err");
+    else toast(ok);
+    return r.ok;
+  };
+  const killed = (s: Subscription) => s.status === "PAUSED_RISK" && (s.pausedReason ?? "").startsWith("KILL_SWITCH");
+
   const live = account.subs.filter((s) => s.status !== "STOPPED");
   const ended = account.subs.filter((s) => s.status === "STOPPED");
 
@@ -101,8 +110,31 @@ export function Portfolio() {
                       <div className="num mt-0.5 font-bold">{below > 0 ? fmtUsd(below) : faNum(openN)}</div>
                     </div>
                   </div>
+                  {s.budget !== undefined && (
+                    <div className="space-y-2 rounded-xl border border-line p-2.5 text-xs">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge tone={s.execMode === "LIVE" ? "warn" : "info"}>{s.execMode === "LIVE" ? "حساب واقعی" : "Paper"}</Badge>
+                        <span className="text-muted">بودجه فعال:</span>
+                        {[1000, 2500, 5000].map((b) => (
+                          <button
+                            key={b}
+                            type="button"
+                            onClick={() => b !== s.budget && call("setBotBudget", { id: s.id, budget: b }, `بودجه ربات: ${b.toLocaleString("en-US")}$`)}
+                            className={cx("num rounded-lg border px-2 py-0.5", b === s.budget ? "border-brand bg-brand/15 text-ink" : "border-line text-muted hover:text-ink")}
+                          >
+                            {faNum(b)}$
+                          </button>
+                        ))}
+                      </div>
+                      {killed(s) && <p className="text-warn">{s.pausedReason?.replace("KILL_SWITCH:", "Kill Switch:")}</p>}
+                    </div>
+                  )}
                   <div className="flex gap-1.5">
-                    {s.status === "ACTIVE" ? (
+                    {killed(s) ? (
+                      <Button size="sm" variant="secondary" onClick={() => setResume(s)}>
+                        <Play size={14} /> ادامه دستی
+                      </Button>
+                    ) : s.status === "ACTIVE" ? (
                       <Button size="sm" variant="secondary" onClick={() => setStatus(s.id, "PAUSED_RISK")}>
                         <Pause size={14} /> توقف
                       </Button>
@@ -248,6 +280,22 @@ export function Portfolio() {
       </Modal>
 
       <EditSub sub={edit} onClose={() => setEdit(null)} />
+      {resume && (
+        <Modal open onClose={() => setResume(null)} title={`ادامه دستی ${resume.name}`}>
+          <div className="space-y-3 text-sm">
+            <p>{resume.pausedReason}</p>
+            <p className="text-muted">با ادامه، «اوج ارزش» ربات به ارزش فعلی ریست می‌شود و Kill Switch از همین نقطه دوباره ۱۰٪ افت را می‌سنجد. پیش از ادامه، علت افت را بررسی کنید.</p>
+            <Button
+              className="w-full"
+              onClick={async () => {
+                if (await call("resumeBot", { id: resume.id, confirm: "RESUME" }, "ربات دوباره فعال شد")) setResume(null);
+              }}
+            >
+              تأیید و ادامه
+            </Button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }

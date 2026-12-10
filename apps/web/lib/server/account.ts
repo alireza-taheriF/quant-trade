@@ -78,6 +78,9 @@ export async function loadAccount(userId: string): Promise<Omit<Account, "watchl
       hwm: num(s.high_water_mark_usdt),
       feesPaid: num(s.fees_paid),
       createdAt: ts(s.created_at),
+      budget: s.source_type === "AUTO_BOT" ? num(s.capital_budget_usdt) : undefined,
+      execMode: s.exec_mode,
+      pausedReason: s.paused_reason ?? null,
     })),
     positions: positions.map((p) => ({
       id: p.id,

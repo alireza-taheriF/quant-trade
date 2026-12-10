@@ -19,6 +19,32 @@ jobs:
       - run: pip install -r requirements.txt
       - run: python -m pytest -v
 
+  data-pipeline:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/data-pipeline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -v tests
+
+  intraday-backtest:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/backtest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -v tests
+
   execution-engine:
     runs-on: ubuntu-latest
     defaults:
@@ -63,4 +89,25 @@ jobs:
       - uses: actions/checkout@v4
       - name: schema + settlement tests
         working-directory: database
-        run: psql -v ON_ERROR_STOP=1 -f schema.sql -f settlement.sql -f auth.sql -f tests/settlement_test.sql
+        run: psql -v ON_ERROR_STOP=1 -f schema.sql -f settlement.sql -f auth.sql -f watchlist.sql -f phase2.sql -f tests/settlement_test.sql
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: watchlist worker integration test
+        working-directory: services/quant-engine
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: pip install -r requirements.txt -r ../data-pipeline/requirements.txt && python -m pytest -v tests/test_watch_worker_db.py
+      - name: universe snapshot (point-in-time) test
+        working-directory: services/data-pipeline
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: pip install -r requirements.txt && python -m pytest -v tests/test_universe_filter.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: runner + kill switch + paper integration test (UTC and Asia/Tehran)
+        working-directory: services/execution-engine
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+        run: npm ci && TZ=UTC npx vitest run tests/runner_db.test.ts && TZ=Asia/Tehran npx vitest run tests/runner_db.test.ts

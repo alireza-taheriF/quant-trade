@@ -12,6 +12,7 @@ import { cx, faNum, fmtCompact, fmtPct, fmtPrice, fmtUsd } from "../../../../lib
 import { Badge, Button, Card, DirectionBadge, Empty, InfoTip, Notice, ScoreBar, Segmented } from "../../../../components/ui/primitives";
 import { CoinIcon } from "../../../../components/ui/CoinIcon";
 import { CandleChart, Radar } from "../../../../components/charts/charts";
+import { LiveIndicatorCard } from "../../../../components/charts/LiveIndicatorCard";
 import { RangeLadder } from "../../../../components/signal/RangeLadder";
 import { Calculator } from "../../../../components/signal/Calculator";
 import { WinRatePanel } from "../../../../components/signal/Confidence";
@@ -127,6 +128,9 @@ export function CoinDetail({ symbol }: { symbol: string }) {
               </div>
             </div>
           </Card>
+
+          {/* نمودار زنده با اندیکاتورها */}
+          <LiveIndicatorCard symbol={symbol} />
 
           {/* نمودار */}
           <Card title="نمودار قیمت و سطوح" subtitle={`${faNum(candles.length)} کندل ${meta.tf} آخر • ناحیه رنگی = رنج ورود`} pad>

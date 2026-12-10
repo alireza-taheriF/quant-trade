@@ -1,7 +1,8 @@
 import ccxt, { Exchange } from "ccxt";
 import { checkRiskGuards, RiskConfig } from "./risk";
 
-export type SupportedExchange = "COINEX" | "BINGX" | "TOOBIT" | "LBANK";
+// CoinEx از ۲۹ سپتامبر ۲۰۲۶ معامله را متوقف کرد و از CCXT ۴٫۵ حذف شده است؛ پشتیبانی برداشته شد.
+export type SupportedExchange = "BINGX" | "TOOBIT" | "LBANK";
 export type MarketType = "SPOT" | "FUTURES";
 export type TradeSide = "LONG" | "SHORT";
 

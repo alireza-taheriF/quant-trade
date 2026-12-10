@@ -13,7 +13,7 @@ export async function GET() {
   return NextResponse.json(await loadAccount(u.id));
 }
 
-const EXCHANGES = new Set(["COINEX", "BINGX", "TOOBIT", "LBANK"]);
+const EXCHANGES = new Set(["BINGX", "TOOBIT", "LBANK"]); // CoinEx تعطیل شد و از CCXT حذف شده است
 const clampNum = (v: unknown, lo: number, hi: number, dflt: number) => {
   const n = Number(v);
   return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : dflt;
@@ -117,12 +117,14 @@ const HANDLERS: Record<string, (u: SessionUser, b: Body) => Promise<Record<strin
 
   /** کاربر فقط می‌تواند ربات را متوقف، ادامه یا تمام کند؛ PAUSED_LOW_FUEL را فقط سیستم تنظیم می‌کند. */
   async updateSub(u, b) {
-    const cur = await db().query(`SELECT status, market_type FROM copy_subscriptions WHERE follower_id = $1 AND id = $2`, [u.id, b.id]);
+    const cur = await db().query(`SELECT status, market_type, paused_reason FROM copy_subscriptions WHERE follower_id = $1 AND id = $2`, [u.id, b.id]);
     const s = cur.rows[0];
     if (!s) return err(404, "not_found");
     if (s.status === "STOPPED") return err(409, "stopped");
     const status = b.status as string | undefined;
     if (status && !["ACTIVE", "PAUSED_RISK", "STOPPED"].includes(status)) return err(400, "bad_status");
+    // ربات متوقف‌شده با Kill Switch فقط از مسیر resumeBot (با تأیید صریح و ریست HWM) ادامه می‌دهد
+    if (status === "ACTIVE" && s.status === "PAUSED_RISK") return err(409, "use_resume_bot");
     if (status === "ACTIVE") {
       const fuel = await db().query(`SELECT balance_usdt FROM fuel_wallets WHERE user_id = $1`, [u.id]);
       if (Number(fuel.rows[0]?.balance_usdt ?? 0) <= 0) return err(409, "low_fuel");
@@ -145,6 +147,108 @@ const HANDLERS: Record<string, (u: SessionUser, b: Body) => Promise<Record<strin
         b.maxLeverage === undefined ? null : Math.round(clampNum(b.maxLeverage, 1, 20, 5)),
       ]
     );
+    return {};
+  },
+
+  /**
+   * پله سرمایه ربات (۱۰۰۰ → ۲۵۰۰ → ۵۰۰۰). همان قواعد execution-engine/src/capital.ts::changeStage:
+   * افزایش فقط یک پله، فقط وقتی ربات فعال است و موجودی حساب کافی است؛ کاهش همیشه مجاز.
+   * مبنای Kill Switch و سقف روزانه هم‌زمان به اندازه تغییر بودجه جابه‌جا می‌شود تا تغییر بودجه
+   * سود یا ضرر جعلی (و Kill کاذب) نسازد.
+   */
+  async setBotBudget(u, b) {
+    const STAGES = [1000, 2500, 5000];
+    const target = Number(b.budget);
+    if (!STAGES.includes(target)) return err(400, "not_a_stage");
+    const r = await db().query(
+      `SELECT s.id, s.status, s.capital_budget_usdt, s.exec_mode, k.last_balance_usdt, p.state->>'cashUsdt' AS paper_cash
+         FROM copy_subscriptions s LEFT JOIN exchange_api_keys k ON k.id = s.exchange_key_id
+         LEFT JOIN paper_accounts p ON p.subscription_id = s.id
+        WHERE s.id = $1 AND s.follower_id = $2 AND s.source_type = 'AUTO_BOT'`,
+      [b.id, u.id],
+    );
+    const bot = r.rows[0];
+    if (!bot) return err(404, "not_found");
+    const cur = Number(bot.capital_budget_usdt);
+    if (target === cur) return err(409, "unchanged");
+    if (target > cur) {
+      if (bot.status !== "ACTIVE") return err(409, "bot_paused");
+      if (STAGES.indexOf(target) !== STAGES.indexOf(cur) + 1) return err(409, "skips_a_stage");
+      const account = bot.exec_mode === "PAPER" ? Number(bot.paper_cash ?? process.env.PAPER_INITIAL_USDT ?? 10000) : Number(bot.last_balance_usdt ?? 0);
+      if (account < target) return err(409, "account_too_small");
+    }
+    const delta = target - cur;
+    await tx(async (c) => {
+      await c.query(`UPDATE copy_subscriptions SET capital_budget_usdt = $2 WHERE id = $1`, [bot.id, target]);
+      await c.query(`INSERT INTO bot_capital_changes (subscription_id, old_budget_usdt, new_budget_usdt, changed_by, note) VALUES ($1,$2,$3,$4,$5)`,
+        [bot.id, cur, target, u.id, String(b.note ?? "").slice(0, 200)]);
+      await c.query(
+        `UPDATE bot_risk_state SET hwm_equity_usdt = hwm_equity_usdt + $2, day_start_equity_usdt = day_start_equity_usdt + $2,
+                last_equity_usdt = last_equity_usdt + $2 WHERE subscription_id = $1`,
+        [bot.id, delta],
+      );
+      await c.query(`INSERT INTO bot_risk_events (subscription_id, kind, detail) VALUES ($1, 'BUDGET_CHANGE', $2)`, [bot.id, JSON.stringify({ from: cur, to: target })]);
+    });
+    await log(u.id, "brand", "بودجه ربات تغییر کرد", `${cur.toLocaleString("en-US")} → ${target.toLocaleString("en-US")} USDT`);
+    return {};
+  },
+
+  /**
+   * ادامه دستی بعد از Kill Switch. شرط‌ها: تأیید صریح (confirm = "RESUME")، هیچ پوزیشن باز باقی‌مانده‌ای
+   * نباشد، Fuel مثبت باشد. HWM و مبنای روزانه به Equity فعلی ریست می‌شوند (وگرنه فوراً دوباره Kill می‌شد).
+   */
+  async resumeBot(u, b) {
+    if (b.confirm !== "RESUME") return err(400, "confirm_required");
+    const r = await db().query(
+      `SELECT id, status, paused_reason FROM copy_subscriptions WHERE id = $1 AND follower_id = $2 AND source_type = 'AUTO_BOT'`,
+      [b.id, u.id],
+    );
+    const bot = r.rows[0];
+    if (!bot) return err(404, "not_found");
+    if (bot.status !== "PAUSED_RISK") return err(409, "not_paused");
+    const open = await db().query(`SELECT COUNT(*)::int AS n FROM trades_ledger WHERE subscription_id = $1 AND status = 'OPEN'`, [bot.id]);
+    if (open.rows[0].n > 0) return err(409, "open_positions_remain");
+    const fuel = await db().query(`SELECT balance_usdt FROM fuel_wallets WHERE user_id = $1`, [u.id]);
+    if (Number(fuel.rows[0]?.balance_usdt ?? 0) <= 0) return err(409, "low_fuel");
+    await tx(async (c) => {
+      await c.query(`UPDATE copy_subscriptions SET status = 'ACTIVE', paused_reason = NULL, paused_at = NULL WHERE id = $1`, [bot.id]);
+      await c.query(
+        `UPDATE bot_risk_state SET hwm_equity_usdt = last_equity_usdt, day_start_equity_usdt = last_equity_usdt,
+                day_utc = (NOW() AT TIME ZONE 'UTC')::date, daily_blocked = FALSE WHERE subscription_id = $1`,
+        [bot.id],
+      );
+      await c.query(`INSERT INTO bot_risk_events (subscription_id, kind, detail) VALUES ($1, 'RESUME', $2)`,
+        [bot.id, JSON.stringify({ previous_reason: bot.paused_reason, by: u.id })]);
+    });
+    await log(u.id, "long", "ربات دوباره فعال شد", "اوج ارزش (HWM) به ارزش فعلی ریست شد.");
+    return {};
+  },
+
+  /**
+   * Paper ↔ لایو. رفتن به LIVE: تأیید صریح (confirm = "LIVE")، کلید صرافی تأییدشده، و هیچ پوزیشن باز Paper.
+   * با تغییر حالت، وضعیت ریسک از نو شروع می‌شود (Equity لایو و Paper قابل مقایسه نیستند).
+   */
+  async setExecMode(u, b) {
+    const mode = b.mode === "LIVE" ? "LIVE" : b.mode === "PAPER" ? "PAPER" : null;
+    if (!mode) return err(400, "bad_mode");
+    if (mode === "LIVE" && b.confirm !== "LIVE") return err(400, "confirm_required");
+    const r = await db().query(
+      `SELECT s.id, s.exec_mode, k.is_active, k.withdraw_disabled_verified FROM copy_subscriptions s
+         LEFT JOIN exchange_api_keys k ON k.id = s.exchange_key_id
+        WHERE s.id = $1 AND s.follower_id = $2 AND s.source_type = 'AUTO_BOT'`,
+      [b.id, u.id],
+    );
+    const bot = r.rows[0];
+    if (!bot) return err(404, "not_found");
+    if (bot.exec_mode === mode) return err(409, "unchanged");
+    if (mode === "LIVE" && !(bot.is_active && bot.withdraw_disabled_verified)) return err(409, "exchange_not_verified");
+    const open = await db().query(`SELECT COUNT(*)::int AS n FROM trades_ledger WHERE subscription_id = $1 AND status = 'OPEN'`, [bot.id]);
+    if (open.rows[0].n > 0) return err(409, "open_positions_remain");
+    await tx(async (c) => {
+      await c.query(`UPDATE copy_subscriptions SET exec_mode = $2 WHERE id = $1`, [bot.id, mode]);
+      await c.query(`DELETE FROM bot_risk_state WHERE subscription_id = $1`, [bot.id]);
+    });
+    await log(u.id, mode === "LIVE" ? "warn" : "brand", mode === "LIVE" ? "ربات روی حساب واقعی رفت" : "ربات به Paper برگشت", "");
     return {};
   },
 

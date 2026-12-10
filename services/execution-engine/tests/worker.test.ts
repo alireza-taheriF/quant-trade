@@ -6,7 +6,7 @@ import { processPanicRequests, verifyPendingKeys, type Query } from "../src/work
 const MASTER = crypto.randomBytes(32).toString("hex");
 const USER = "11111111-1111-1111-1111-111111111111";
 
-function keyRow(exchange = "COINEX") {
+function keyRow(exchange = "BINGX") {
   const enc = encryptCredentials({ apiKey: "AK-1234567890abcdef", secret: "SK-1234567890abcdef" }, MASTER, { userId: USER, exchange });
   return {
     id: "k1",
@@ -55,7 +55,7 @@ describe("verifyPendingKeys", () => {
         query: db.query,
         masterKeyHex: MASTER,
         makeClient: () => ({ fetchBalance: async () => ({ total: { USDT: 250 } }) }),
-        probes: { COINEX: async () => ({ withdraw }) },
+        probes: { BINGX: async () => ({ withdraw }) },
       });
       const upd = db.calls.find((c) => c.sql.startsWith("UPDATE exchange_api_keys"))!;
       expect(upd.params[1]).toBe(expected);
@@ -66,7 +66,7 @@ describe("verifyPendingKeys", () => {
   it("does not activate a key whose ciphertext was moved to another user", async () => {
     const row = { ...keyRow(), user_id: "22222222-2222-2222-2222-222222222222" };
     const db = fakeDb([[/FROM exchange_api_keys WHERE NOT is_active/, () => [row]]]);
-    await verifyPendingKeys({ query: db.query, masterKeyHex: MASTER, probes: { COINEX: async () => ({ withdraw: false }) } });
+    await verifyPendingKeys({ query: db.query, masterKeyHex: MASTER, probes: { BINGX: async () => ({ withdraw: false }) } });
     const upd = db.calls.find((c) => c.sql.startsWith("UPDATE exchange_api_keys"))!;
     expect(upd.params[1]).toBe(false);
   });

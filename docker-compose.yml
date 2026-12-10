@@ -16,6 +16,8 @@ services:
       - ./database/settlement.sql:/docker-entrypoint-initdb.d/02_settlement.sql
       - ./database/auth.sql:/docker-entrypoint-initdb.d/03_auth.sql
       - ./database/timescale.sql:/docker-entrypoint-initdb.d/04_timescale.sql
+      - ./database/watchlist.sql:/docker-entrypoint-initdb.d/05_watchlist.sql
+      - ./database/phase2.sql:/docker-entrypoint-initdb.d/06_phase2.sql
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U quant_user -d quant_saas"]
       interval: 5s

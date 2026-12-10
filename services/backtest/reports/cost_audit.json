@@ -1,0 +1,225 @@
+{
+ "config_sha256": "885bf726f3678edd5f5186a23800dba34b3b013b4c8efd0ad1b2dc21d8be2e13",
+ "scenarios": {
+  "zero": {
+   "fee": 0.0,
+   "slippage": 0.0,
+   "maker_fee": 0.0
+  },
+  "original": {
+   "fee": 0.0005,
+   "slippage": 0.0002,
+   "maker_fee": 0.0002
+  },
+  "realistic": {
+   "fee": 0.001,
+   "slippage": 0.0005,
+   "maker_fee": 0.0015
+  },
+  "fee_only": {
+   "fee": 0.001,
+   "slippage": 0.0,
+   "maker_fee": 0.001
+  }
+ },
+ "results": {
+  "1h": {
+   "zero": {
+    "final": 7238.83,
+    "return_pct": -27.61,
+    "max_dd_pct": -36.99,
+    "sharpe": -1.87,
+    "trades": 922,
+    "win_rate_pct": 48.5,
+    "avg_trade_bp": -16.8,
+    "long_share_pct": 28.4,
+    "stops_pct": 9.5,
+    "profit_factor": 0.729,
+    "gross_pnl_usd": -2767.99,
+    "costs_usd": 0.0,
+    "net_pnl_usd": -2767.99,
+    "turnover_usd": 1497748.0
+   },
+   "original": {
+    "final": 6128.93,
+    "return_pct": -38.71,
+    "max_dd_pct": -43.46,
+    "sharpe": -2.85,
+    "trades": 922,
+    "win_rate_pct": 44.1,
+    "avg_trade_bp": -25.8,
+    "long_share_pct": 28.4,
+    "stops_pct": 9.5,
+    "profit_factor": 0.62,
+    "gross_pnl_usd": -2626.18,
+    "costs_usd": 1249.81,
+    "net_pnl_usd": -3875.99,
+    "turnover_usd": 1388679.0
+   },
+   "realistic": {
+    "final": 4155.23,
+    "return_pct": -58.45,
+    "max_dd_pct": -60.55,
+    "sharpe": -5.05,
+    "trades": 922,
+    "win_rate_pct": 35.4,
+    "avg_trade_bp": -46.8,
+    "long_share_pct": 28.4,
+    "stops_pct": 9.5,
+    "profit_factor": 0.43,
+    "gross_pnl_usd": -2324.89,
+    "costs_usd": 3522.55,
+    "net_pnl_usd": -5847.44,
+    "turnover_usd": 1174183.0
+   },
+   "fee_only": {
+    "final": 5000.53,
+    "return_pct": -49.99,
+    "max_dd_pct": -52.82,
+    "sharpe": -4.02,
+    "trades": 922,
+    "win_rate_pct": 39.6,
+    "avg_trade_bp": -36.8,
+    "long_share_pct": 28.4,
+    "stops_pct": 9.5,
+    "profit_factor": 0.511,
+    "gross_pnl_usd": -2463.3,
+    "costs_usd": 2539.88,
+    "net_pnl_usd": -5003.18,
+    "turnover_usd": 1269941.0
+   }
+  },
+  "30m": {
+   "zero": {
+    "final": 11651.75,
+    "return_pct": 16.52,
+    "max_dd_pct": -7.29,
+    "sharpe": 1.24,
+    "trades": 431,
+    "win_rate_pct": 54.8,
+    "avg_trade_bp": 18.9,
+    "long_share_pct": 100.0,
+    "stops_pct": 7.0,
+    "profit_factor": 1.34,
+    "gross_pnl_usd": 1651.75,
+    "costs_usd": 0.0,
+    "net_pnl_usd": 1651.75,
+    "turnover_usd": 937541.0
+   },
+   "original": {
+    "final": 10783.53,
+    "return_pct": 7.84,
+    "max_dd_pct": -11.58,
+    "sharpe": 0.65,
+    "trades": 431,
+    "win_rate_pct": 49.0,
+    "avg_trade_bp": 9.9,
+    "long_share_pct": 100.0,
+    "stops_pct": 7.0,
+    "profit_factor": 1.154,
+    "gross_pnl_usd": 1595.15,
+    "costs_usd": 811.62,
+    "net_pnl_usd": 783.53,
+    "turnover_usd": 901801.0
+   },
+   "realistic": {
+    "final": 8999.43,
+    "return_pct": -10.01,
+    "max_dd_pct": -21.35,
+    "sharpe": -0.74,
+    "trades": 431,
+    "win_rate_pct": 40.1,
+    "avg_trade_bp": -11.1,
+    "long_share_pct": 100.0,
+    "stops_pct": 7.0,
+    "profit_factor": 0.822,
+    "gross_pnl_usd": 1474.79,
+    "costs_usd": 2475.36,
+    "net_pnl_usd": -1000.57,
+    "turnover_usd": 825121.0
+   },
+   "fee_only": {
+    "final": 9809.14,
+    "return_pct": -1.91,
+    "max_dd_pct": -16.83,
+    "sharpe": -0.08,
+    "trades": 431,
+    "win_rate_pct": 44.8,
+    "avg_trade_bp": -1.1,
+    "long_share_pct": 100.0,
+    "stops_pct": 7.0,
+    "profit_factor": 0.964,
+    "gross_pnl_usd": 1530.16,
+    "costs_usd": 1721.02,
+    "net_pnl_usd": -190.86,
+    "turnover_usd": 860512.0
+   }
+  },
+  "15m": {
+   "zero": {
+    "final": 11603.29,
+    "return_pct": 16.03,
+    "max_dd_pct": -14.12,
+    "sharpe": 0.86,
+    "trades": 3684,
+    "win_rate_pct": 50.3,
+    "avg_trade_bp": 2.3,
+    "long_share_pct": 28.6,
+    "stops_pct": 9.6,
+    "profit_factor": 1.062,
+    "gross_pnl_usd": 1603.29,
+    "costs_usd": 0.0,
+    "net_pnl_usd": 1603.29,
+    "turnover_usd": 8476367.0
+   },
+   "original": {
+    "final": 5978.17,
+    "return_pct": -40.22,
+    "max_dd_pct": -43.11,
+    "sharpe": -2.51,
+    "trades": 3684,
+    "win_rate_pct": 44.3,
+    "avg_trade_bp": -6.7,
+    "long_share_pct": 28.6,
+    "stops_pct": 9.6,
+    "profit_factor": 0.814,
+    "gross_pnl_usd": 1506.72,
+    "costs_usd": 5528.55,
+    "net_pnl_usd": -4021.83,
+    "turnover_usd": 6142834.0
+   },
+   "realistic": {
+    "final": 1269.65,
+    "return_pct": -87.3,
+    "max_dd_pct": -87.79,
+    "sharpe": -10.05,
+    "trades": 3684,
+    "win_rate_pct": 31.3,
+    "avg_trade_bp": -27.7,
+    "long_share_pct": 28.6,
+    "stops_pct": 9.6,
+    "profit_factor": 0.456,
+    "gross_pnl_usd": 1221.79,
+    "costs_usd": 9952.14,
+    "net_pnl_usd": -8730.35,
+    "turnover_usd": 3317380.0
+   },
+   "fee_only": {
+    "final": 2656.16,
+    "return_pct": -73.44,
+    "max_dd_pct": -74.49,
+    "sharpe": -6.53,
+    "trades": 3684,
+    "win_rate_pct": 37.9,
+    "avg_trade_bp": -17.7,
+    "long_share_pct": 28.6,
+    "stops_pct": 9.6,
+    "profit_factor": 0.595,
+    "gross_pnl_usd": 1354.05,
+    "costs_usd": 8697.89,
+    "net_pnl_usd": -7343.84,
+    "turnover_usd": 4348946.0
+   }
+  }
+ }
+}

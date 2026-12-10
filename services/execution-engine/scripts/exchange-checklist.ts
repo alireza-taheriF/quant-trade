@@ -4,7 +4,7 @@
  * پیش‌فرض فقط‌خواندنی است. سفارش واقعی فقط با --live-order و کوچک‌ترین حجم مجاز
  * فرستاده می‌شود و بلافاصله با reduceOnly بسته می‌شود.
  *
- *   EXCHANGE=COINEX API_KEY=... API_SECRET=... npx tsx scripts/exchange-checklist.ts
+ *   EXCHANGE=BINGX API_KEY=... API_SECRET=... npx tsx scripts/exchange-checklist.ts
  *   EXCHANGE=BINGX  API_KEY=... API_SECRET=... npx tsx scripts/exchange-checklist.ts --live-order --symbol DOGE/USDT:USDT
  *
  * کلید را فقط روی ساب‌اکانت آزمایشی با موجودی کم و بدون مجوز برداشت بسازید.
@@ -25,7 +25,7 @@ const rec = (item: string, ok: boolean | null, result: string) => {
 };
 
 async function main() {
-  if (!["COINEX", "BINGX", "TOOBIT", "LBANK"].includes(exchange) || !process.env.API_KEY || !process.env.API_SECRET) {
+  if (!["BINGX", "TOOBIT", "LBANK"].includes(exchange) || !process.env.API_KEY || !process.env.API_SECRET) {
     console.error("EXCHANGE, API_KEY and API_SECRET are required");
     process.exit(2);
   }

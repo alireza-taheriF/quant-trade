@@ -47,7 +47,7 @@ export function Exchanges() {
       <Card title="حساب‌های متصل" pad={false}>
         {account.exchanges.length === 0 ? (
           <div className="p-5 pt-0">
-            <Empty icon={<Plug />} title="هنوز صرافی متصل نیست" body="CoinEx، BingX، Toobit یا LBank را وصل کنید." action={<Button onClick={() => setOpen(true)}>اتصال</Button>} />
+            <Empty icon={<Plug />} title="هنوز صرافی متصل نیست" body="BingX، Toobit یا LBank را وصل کنید." action={<Button onClick={() => setOpen(true)}>اتصال</Button>} />
           </div>
         ) : (
           <div className="divide-y divide-line/60">
@@ -150,7 +150,7 @@ function ConnectWizard({
   live: boolean;
 }) {
   const [step, setStep] = useState(0);
-  const [ex, setEx] = useState<ExchangeId>("COINEX");
+  const [ex, setEx] = useState<ExchangeId>("BINGX");
   const [label, setLabel] = useState("ساب‌اکانت کپی");
   const [key, setKey] = useState("");
   const [secret, setSecret] = useState("");

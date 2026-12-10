@@ -1,0 +1,190 @@
+{
+ "_doc": "کالیبراسیون وزن خبرها روی داده توسعه (۱ ژانویه تا ۱۶ نوامبر ۲۰۲۵، آرشیو newsoid، ۱۹۴٬۰۰۲ خبر). direction_weight: ضریبی که جهت خبر در تصمیم معامله می‌گیرد؛ فقط دسته‌هایی که واکنش ۱ساعته BTC هم‌جهت با پیش‌فرض و |t|≥1.5 داشتند غیرصفرند. بقیه فقط در فیلتر شوک (کاهش ریسک) و نمایش به کاربر اثر دارند. نوسان ۱ساعته بعد از خبرهای پرشدت ۱٫۲۰ برابر حالت عادی بود.",
+ "vol_multiplier_after_high_severity": 1.2,
+ "events": {
+  "price_rally": {
+   "n": 7655,
+   "r1h_bp": -0.6,
+   "r1h_t": -1.03,
+   "r24h_bp": -9.4,
+   "r24h_t": -3.62,
+   "direction_weight": 0.0
+  },
+  "institutional_buy": {
+   "n": 3526,
+   "r1h_bp": 0.5,
+   "r1h_t": 0.66,
+   "r24h_bp": -6.6,
+   "r24h_t": -1.74,
+   "direction_weight": 0.0
+  },
+  "price_crash": {
+   "n": 2718,
+   "r1h_bp": 0.1,
+   "r1h_t": 0.14,
+   "r24h_bp": -4.6,
+   "r24h_t": -1.05,
+   "direction_weight": 0.0
+  },
+  "upgrade_partnership": {
+   "n": 1827,
+   "r1h_bp": 0.4,
+   "r1h_t": 0.35,
+   "r24h_bp": 0.1,
+   "r24h_t": 0.03,
+   "direction_weight": 0.0
+  },
+  "geopolitical_risk": {
+   "n": 1807,
+   "r1h_bp": 0.1,
+   "r1h_t": 0.09,
+   "r24h_bp": 21.2,
+   "r24h_t": 3.99,
+   "direction_weight": 0.0
+  },
+  "regulation_crackdown": {
+   "n": 1554,
+   "r1h_bp": -1.0,
+   "r1h_t": -0.82,
+   "r24h_bp": -7.1,
+   "r24h_t": -1.24,
+   "direction_weight": 0.0
+  },
+  "regulation_positive": {
+   "n": 1230,
+   "r1h_bp": -2.8,
+   "r1h_t": -2.07,
+   "r24h_bp": -37.8,
+   "r24h_t": -5.87,
+   "direction_weight": 0.0
+  },
+  "etf_inflow": {
+   "n": 699,
+   "r1h_bp": 1.1,
+   "r1h_t": 0.61,
+   "r24h_bp": 7.5,
+   "r24h_t": 0.87,
+   "direction_weight": 0.0
+  },
+  "exchange_hack": {
+   "n": 608,
+   "r1h_bp": -6.0,
+   "r1h_t": -3.14,
+   "r24h_bp": -7.3,
+   "r24h_t": -0.79,
+   "direction_weight": 1.0
+  },
+  "fed_dovish": {
+   "n": 369,
+   "r1h_bp": -1.6,
+   "r1h_t": -0.65,
+   "r24h_bp": -38.2,
+   "r24h_t": -3.25,
+   "direction_weight": 0.0
+  },
+  "etf_outflow": {
+   "n": 362,
+   "r1h_bp": -0.1,
+   "r1h_t": -0.06,
+   "r24h_bp": 20.3,
+   "r24h_t": 1.71,
+   "direction_weight": 0.0
+  },
+  "insolvency": {
+   "n": 300,
+   "r1h_bp": -5.3,
+   "r1h_t": -1.94,
+   "r24h_bp": 13.3,
+   "r24h_t": 1.02,
+   "direction_weight": 0.65
+  },
+  "liquidation_cascade": {
+   "n": 221,
+   "r1h_bp": -5.0,
+   "r1h_t": -1.56,
+   "r24h_bp": 24.0,
+   "r24h_t": 1.58,
+   "direction_weight": 0.52
+  },
+  "quantum_threat": {
+   "n": 212,
+   "r1h_bp": 0.9,
+   "r1h_t": 0.27,
+   "r24h_bp": -19.8,
+   "r24h_t": -1.28,
+   "direction_weight": 0.0
+  },
+  "whale_dump": {
+   "n": 201,
+   "r1h_bp": -2.3,
+   "r1h_t": -0.69,
+   "r24h_bp": 5.8,
+   "r24h_t": 0.37,
+   "direction_weight": 0.0
+  },
+  "listing": {
+   "n": 200,
+   "r1h_bp": -1.2,
+   "r1h_t": -0.35,
+   "r24h_bp": 14.4,
+   "r24h_t": 0.9,
+   "direction_weight": 0.0
+  },
+  "etf_approval": {
+   "n": 152,
+   "r1h_bp": 0.9,
+   "r1h_t": 0.23,
+   "r24h_bp": -24.2,
+   "r24h_t": -1.32,
+   "direction_weight": 0.0
+  },
+  "delisting": {
+   "n": 82,
+   "r1h_bp": 3.5,
+   "r1h_t": 0.66,
+   "r24h_bp": -21.5,
+   "r24h_t": -0.86,
+   "direction_weight": 0.0
+  },
+  "token_unlock": {
+   "n": 55,
+   "r1h_bp": 0.2,
+   "r1h_t": 0.03,
+   "r24h_bp": 7.4,
+   "r24h_t": 0.24,
+   "direction_weight": 0.0
+  },
+  "network_outage": {
+   "n": 54,
+   "r1h_bp": -6.4,
+   "r1h_t": -1.0,
+   "r24h_bp": -58.1,
+   "r24h_t": -1.89,
+   "direction_weight": 0.0
+  },
+  "fed_hawkish": {
+   "n": 42,
+   "r1h_bp": 1.0,
+   "r1h_t": 0.14,
+   "r24h_bp": -8.6,
+   "r24h_t": -0.25,
+   "direction_weight": 0.0
+  },
+  "etf_rejection": {
+   "n": 30,
+   "r1h_bp": 13.4,
+   "r1h_t": 1.55,
+   "r24h_bp": -61.6,
+   "r24h_t": -1.49,
+   "direction_weight": 0.0
+  },
+  "stablecoin_depeg": {
+   "n": 16,
+   "r1h_bp": -6.9,
+   "r1h_t": -0.58,
+   "r24h_bp": 34.8,
+   "r24h_t": 0.62,
+   "direction_weight": 0.0
+  }
+ }
+}

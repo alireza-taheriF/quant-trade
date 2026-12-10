@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import React, { useEffect, useMemo, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
+  Star,
   Activity,
   Bot,
   Briefcase,
@@ -30,6 +31,7 @@ import { LOW_FUEL_THRESHOLD_USDT } from "../../lib/fees";
 const NAV = [
   { href: "/dashboard", label: "داشبورد", icon: LayoutDashboard },
   { href: "/signals", label: "سیگنال‌ها", icon: Activity },
+  { href: "/watchlist", label: "واچ‌لیست", icon: Star },
   { href: "/studio", label: "استودیو استراتژی", icon: FlaskConical },
   { href: "/copy", label: "کپی‌ترید", icon: Users },
   { href: "/portfolio", label: "ربات‌ها و پوزیشن‌ها", icon: Briefcase },

@@ -11,7 +11,7 @@ import { Toaster } from "../components/ui/Toaster";
 export const metadata: Metadata = {
   title: { default: "کوانت‌ترید | دستیار کوانت و کپی‌ترید امن", template: "%s | کوانت‌ترید" },
   description:
-    "تحلیل ۵لایه ۲۰۰ رمزارز برتر با رنج ورود، سه حد سود و نرخ برد واقعی؛ استودیوی استراتژی با بک‌تست آنی؛ کپی‌ترید غیرحضانتی روی CoinEx، BingX، Toobit و LBank.",
+    "تحلیل ۵لایه ۲۰۰ رمزارز برتر با رنج ورود، سه حد سود و نرخ برد واقعی؛ استودیوی استراتژی با بک‌تست آنی؛ کپی‌ترید غیرحضانتی روی BingX، Toobit و LBank.",
   icons: { icon: "/favicon.svg" },
 };
 

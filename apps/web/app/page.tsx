@@ -38,7 +38,7 @@ const PILLARS = [
   {
     icon: Users,
     title: "کپی‌ترید دوگانه",
-    body: "Auto-Bot سیگنال‌های سیستم را اجرا می‌کند یا معاملات تریدرهای تأییدشده را کپی می‌گیرید. اسپات و فیوچرز، روی CoinEx، BingX، Toobit و LBank.",
+    body: "Auto-Bot سیگنال‌های سیستم را اجرا می‌کند یا معاملات تریدرهای تأییدشده را کپی می‌گیرید. اسپات و فیوچرز، روی BingX، Toobit و LBank.",
     href: "/copy",
   },
   {
@@ -140,7 +140,7 @@ export default function Landing() {
             </div>
             <div className="mt-10 flex flex-wrap items-center gap-x-6 gap-y-3 text-xs text-muted">
               <span>صرافی‌های پشتیبانی‌شده:</span>
-              {["CoinEx", "BingX", "Toobit", "LBank"].map((e) => (
+              {["BingX", "Toobit", "LBank"].map((e) => (
                 <span key={e} className="num text-sm font-bold text-ink/80">
                   {e}
                 </span>

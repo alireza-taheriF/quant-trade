@@ -44,6 +44,10 @@ export interface Subscription {
   hwm: number;
   feesPaid: number;
   createdAt: number;
+  /** فاز ۲ — فقط حالت زنده: بودجه پله‌ای، حالت اجرا و دلیل توقف (مثلاً KILL_SWITCH: …) */
+  budget?: number;
+  execMode?: "LIVE" | "PAPER";
+  pausedReason?: string | null;
 }
 
 export interface Position {
@@ -134,9 +138,9 @@ function seedAccount(): Account {
     exchanges: [
       {
         id: "ex-1",
-        exchange: "COINEX",
+        exchange: "BINGX",
         label: "ساب‌اکانت کپی",
-        keyMask: "CX7F••••••••Q2LM",
+        keyMask: "BX7F••••••••Q2LM",
         isSubAccount: true,
         ipWhitelist: true,
         balanceUsdt: 1850,
@@ -201,6 +205,13 @@ export interface ActResult {
 
 /** پیام فارسی خطاهای سرور */
 export const ERROR_FA: Record<string, string> = {
+  use_resume_bot: "این ربات با Kill Switch متوقف شده؛ از دکمه «ادامه دستی» استفاده کنید.",
+  open_positions_remain: "هنوز پوزیشن باز از این ربات مانده؛ اول بسته شود.",
+  skips_a_stage: "بودجه فقط یک پله در هر بار بالا می‌رود (۱۰۰۰ → ۲۵۰۰ → ۵۰۰۰).",
+  account_too_small: "موجودی حساب برای این پله کافی نیست.",
+  bot_paused: "افزایش بودجه فقط برای ربات فعال ممکن است.",
+  not_a_stage: "پله نامعتبر.",
+  confirm_required: "تأیید لازم است.",
   exchange_not_verified: "کلید این صرافی هنوز تأیید امنیتی نشده است.",
   sub_account_required: "کپی‌ترید فقط روی ساب‌اکانت اختصاصی فعال می‌شود.",
   low_fuel: "موجودی Fuel کافی نیست.",
@@ -268,11 +279,35 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  // آخرین واچ‌لیستی که سرور تأیید کرده؛ تغییرات محلی با آن مقایسه و همگام می‌شوند
+  const syncedWatch = useRef<string[] | null>(null);
+
   const refreshAccount = useCallback(async () => {
     const r = await fetch("/api/account", { cache: "no-store" });
     if (!r.ok) return;
     const acc = (await r.json()) as Account;
-    setAccount((prev) => ({ ...acc, watchlist: localWatchlist() ?? prev.watchlist }));
+    let watch = localWatchlist();
+    try {
+      const w = await fetch("/api/watchlist", { cache: "no-store" });
+      if (w.ok) {
+        const j = (await w.json()) as { lists: { symbols: string[] }[] };
+        const server = j.lists[0]?.symbols ?? [];
+        // اولین ورود بعد از این نسخه: واچ‌لیست قدیمی مرورگر به سرور منتقل می‌شود
+        if (server.length === 0 && watch && watch.length) {
+          await fetch("/api/watchlist", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ action: "setAll", symbols: watch }),
+          });
+        } else {
+          watch = server;
+        }
+        syncedWatch.current = watch ?? [];
+      }
+    } catch {
+      /* سرور واچ‌لیست در دسترس نیست؛ نسخه مرورگر نگه داشته می‌شود */
+    }
+    setAccount((prev) => ({ ...acc, watchlist: watch ?? prev.watchlist }));
   }, []);
 
   useEffect(() => {
@@ -306,6 +341,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       setReady(true);
     })();
   }, [refreshAccount]);
+
+  // حالت زنده: هر تغییر واچ‌لیست (از هر صفحه‌ای) با تأخیر کوتاه روی سرور ذخیره می‌شود
+  useEffect(() => {
+    if (!ready || mode !== "live" || !syncedWatch.current) return;
+    const cur = account.watchlist;
+    const prev = syncedWatch.current;
+    if (cur.length === prev.length && cur.every((x, i) => x === prev[i])) return;
+    const t = setTimeout(async () => {
+      try {
+        const r = await fetch("/api/watchlist", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ action: "setAll", symbols: cur }),
+        });
+        if (r.ok) syncedWatch.current = cur;
+      } catch {
+        /* دور بعد دوباره تلاش می‌شود */
+      }
+    }, 400);
+    return () => clearTimeout(t);
+  }, [account.watchlist, ready, mode]);
 
   useEffect(() => {
     if (!ready) return;

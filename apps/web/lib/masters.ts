@@ -5,10 +5,9 @@
  */
 import { hashSeed, rng } from "./market";
 
-export type ExchangeId = "COINEX" | "BINGX" | "TOOBIT" | "LBANK";
+export type ExchangeId = "BINGX" | "TOOBIT" | "LBANK";
 
 export const EXCHANGES: Record<ExchangeId, { name: string; fa: string; color: string; subAccount: boolean; futures: boolean; note: string }> = {
-  COINEX: { name: "CoinEx", fa: "کوینکس", color: "#16c2a3", subAccount: true, futures: true, note: "ساب‌اکانت و API با محدودیت IP" },
   BINGX: { name: "BingX", fa: "بینگ‌ایکس", color: "#2a6cff", subAccount: true, futures: true, note: "فیوچرز دائمی USDT-M و ساب‌اکانت" },
   TOOBIT: { name: "Toobit", fa: "توبیت", color: "#f5a524", subAccount: true, futures: true, note: "فیوچرز USDT-M" },
   LBANK: { name: "LBank", fa: "ال‌بانک", color: "#7c5cff", subAccount: true, futures: true, note: "اسپات و فیوچرز" },
@@ -59,13 +58,13 @@ export interface MasterStats {
 }
 
 const SEEDS: Array<Omit<Master, "equity" | "trades" | "stats"> & { mu: number; sigma: number; tradeRate: number }> = [
-  { id: "arya-swing", handle: "AryaSwing", name: "آریا سوئینگ", bio: "نوسان‌گیری ۱ تا ۳ روزه روی ۱۰ کوین بزرگ، فقط با حد ضرر ثابت ۲٪ حساب.", style: ["سوئینگ", "کوین‌های بزرگ", "ریسک کم"], exchange: "COINEX", market: "FUTURES", avgLeverage: 3, maxLeverage: 5, joinedDays: 640, followers: 412, maxFollowers: 500, aumUsd: 386000, minCopyUsd: 100, hue: 168, mu: 0.0021, sigma: 0.012, tradeRate: 0.7 },
+  { id: "arya-swing", handle: "AryaSwing", name: "آریا سوئینگ", bio: "نوسان‌گیری ۱ تا ۳ روزه روی ۱۰ کوین بزرگ، فقط با حد ضرر ثابت ۲٪ حساب.", style: ["سوئینگ", "کوین‌های بزرگ", "ریسک کم"], exchange: "BINGX", market: "FUTURES", avgLeverage: 3, maxLeverage: 5, joinedDays: 640, followers: 412, maxFollowers: 500, aumUsd: 386000, minCopyUsd: 100, hue: 168, mu: 0.0021, sigma: 0.012, tradeRate: 0.7 },
   { id: "nima-scalp", handle: "NimaScalp", name: "نیما اسکلپ", bio: "اسکلپ درون‌روز روی BTC و ETH با تکیه بر دیتای فاندینگ و OI.", style: ["اسکلپ", "BTC/ETH", "پرمعامله"], exchange: "BINGX", market: "FUTURES", avgLeverage: 8, maxLeverage: 15, joinedDays: 410, followers: 268, maxFollowers: 300, aumUsd: 151000, minCopyUsd: 200, hue: 210, mu: 0.0032, sigma: 0.022, tradeRate: 3.2 },
-  { id: "sara-macro", handle: "SaraMacro", name: "سارا ماکرو", bio: "پوزیشن‌های چندهفته‌ای بر اساس چرخه نقدینگی و آنلاک توکن‌ها.", style: ["ماکرو", "بلندمدت", "اسپات"], exchange: "COINEX", market: "SPOT", avgLeverage: 1, maxLeverage: 1, joinedDays: 820, followers: 731, maxFollowers: 1000, aumUsd: 912000, minCopyUsd: 50, hue: 280, mu: 0.0016, sigma: 0.011, tradeRate: 0.25 },
+  { id: "sara-macro", handle: "SaraMacro", name: "سارا ماکرو", bio: "پوزیشن‌های چندهفته‌ای بر اساس چرخه نقدینگی و آنلاک توکن‌ها.", style: ["ماکرو", "بلندمدت", "اسپات"], exchange: "BINGX", market: "SPOT", avgLeverage: 1, maxLeverage: 1, joinedDays: 820, followers: 731, maxFollowers: 1000, aumUsd: 912000, minCopyUsd: 50, hue: 280, mu: 0.0016, sigma: 0.011, tradeRate: 0.25 },
   { id: "kian-breakout", handle: "KianBreakout", name: "کیان بریک‌اوت", bio: "شکست مقاومت با حجم روی آلت‌کوین‌های میان‌رده؛ هدف R/R حداقل ۱ به ۲.", style: ["بریک‌اوت", "آلت‌کوین", "ریسک متوسط"], exchange: "TOOBIT", market: "FUTURES", avgLeverage: 5, maxLeverage: 10, joinedDays: 300, followers: 189, maxFollowers: 300, aumUsd: 97000, minCopyUsd: 100, hue: 32, mu: 0.0036, sigma: 0.028, tradeRate: 1.1 },
   { id: "hamed-grid", handle: "HamedGrid", name: "حامد گرید", bio: "خرید پله‌ای در کف‌های رنج و فروش در سقف؛ بدون اهرم.", style: ["رنج", "اسپات", "کم‌نوسان"], exchange: "LBANK", market: "SPOT", avgLeverage: 1, maxLeverage: 1, joinedDays: 520, followers: 344, maxFollowers: 600, aumUsd: 233000, minCopyUsd: 50, hue: 140, mu: 0.0011, sigma: 0.0065, tradeRate: 1.6 },
   { id: "mina-trend", handle: "MinaTrend", name: "مینا ترند", bio: "دنبال‌کردن روند ۴ ساعته با خروج پله‌ای در سه هدف.", style: ["روند", "۴ ساعته", "حد سود پله‌ای"], exchange: "BINGX", market: "FUTURES", avgLeverage: 4, maxLeverage: 8, joinedDays: 455, followers: 502, maxFollowers: 600, aumUsd: 428000, minCopyUsd: 100, hue: 330, mu: 0.0026, sigma: 0.017, tradeRate: 0.9 },
-  { id: "reza-contra", handle: "RezaContra", name: "رضا کانترا", bio: "معامله خلاف جمع در ترس و طمع شدید؛ پوزیشن کم ولی دقیق.", style: ["کانتررین", "سنتیمنت", "کم‌معامله"], exchange: "COINEX", market: "FUTURES", avgLeverage: 3, maxLeverage: 6, joinedDays: 260, followers: 121, maxFollowers: 250, aumUsd: 64000, minCopyUsd: 100, hue: 0, mu: 0.0019, sigma: 0.016, tradeRate: 0.35 },
+  { id: "reza-contra", handle: "RezaContra", name: "رضا کانترا", bio: "معامله خلاف جمع در ترس و طمع شدید؛ پوزیشن کم ولی دقیق.", style: ["کانتررین", "سنتیمنت", "کم‌معامله"], exchange: "BINGX", market: "FUTURES", avgLeverage: 3, maxLeverage: 6, joinedDays: 260, followers: 121, maxFollowers: 250, aumUsd: 64000, minCopyUsd: 100, hue: 0, mu: 0.0019, sigma: 0.016, tradeRate: 0.35 },
   { id: "parisa-defi", handle: "ParisaDeFi", name: "پریسا دیفای", bio: "سبد دیفای و هوش مصنوعی با بازتنظیم هفتگی؛ ورود بر اساس جریان VC.", style: ["دیفای", "AI", "سبد"], exchange: "LBANK", market: "SPOT", avgLeverage: 1, maxLeverage: 1, joinedDays: 380, followers: 263, maxFollowers: 500, aumUsd: 176000, minCopyUsd: 50, hue: 190, mu: 0.0024, sigma: 0.021, tradeRate: 0.4 },
 ];
 

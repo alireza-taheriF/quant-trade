@@ -1,0 +1,9 @@
+{
+ "_doc": "فهرست ثابت حذف یونیورس، جدا از دسته‌های CoinGecko. هر تغییر با کامیت ردیابی می‌شود. کلید = دلیل حذف.",
+ "version": 1,
+ "symbols": {
+  "STABLECOIN": ["USDT", "USDC", "DAI", "FDUSD", "TUSD", "BUSD", "USDP", "USDE", "USDS", "PYUSD", "USD1", "USDD", "GUSD", "LUSD", "FRAX", "USDX", "RLUSD", "USDG", "EURC", "EURT", "AEUR", "SUSDE", "SUSDS", "USD0", "USDB", "BFUSD", "USDF"],
+  "WRAPPED_OR_STAKED": ["WBTC", "WETH", "WBNB", "WSOL", "CBBTC", "BTCB", "TBTC", "LBTC", "SOLVBTC", "STETH", "WSTETH", "WEETH", "EETH", "RETH", "CBETH", "METH", "RSETH", "EZETH", "OSETH", "SFRXETH", "BETH", "WBETH", "JITOSOL", "MSOL", "BNSOL", "JUPSOL", "STSOL", "STKAVAX", "SAVAX", "SLISBNB", "CLBTC", "FBTC", "ENZOBTC", "UNIBTC"],
+  "TOKENIZED_COMMODITY": ["PAXG", "XAUT", "KAU", "KAG", "DGX"]
+ }
+}

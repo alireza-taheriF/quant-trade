@@ -97,7 +97,7 @@ describe("Risk Guards & AES-256-GCM Encryption", () => {
 
   it("encrypts and decrypts exchange API secrets cleanly", () => {
     const masterKey = crypto.randomBytes(32).toString("hex");
-    const secret = "coinex_super_secret_key_98765";
+    const secret = "bingx_super_secret_key_98765";
     const enc = encryptApiSecret(secret, masterKey);
     expect(enc.encryptedHex).not.toContain(secret);
     expect(decryptApiSecret(enc.encryptedHex, enc.ivHex, enc.authTagHex, masterKey)).toBe(secret);
@@ -105,11 +105,11 @@ describe("Risk Guards & AES-256-GCM Encryption", () => {
 
   it("uses a separate IV per field and binds ciphertext to its owner", () => {
     const masterKey = crypto.randomBytes(32).toString("hex");
-    const owner = { userId: "u1", exchange: "COINEX" };
+    const owner = { userId: "u1", exchange: "BINGX" };
     const enc = encryptCredentials({ apiKey: "k", secret: "s" }, masterKey, owner);
     expect(enc.apiKey.ivHex).not.toBe(enc.secret.ivHex);
     expect(decryptCredentials(enc, masterKey, owner)).toEqual({ apiKey: "k", secret: "s" });
-    expect(() => decryptCredentials(enc, masterKey, { userId: "u2", exchange: "COINEX" })).toThrow();
+    expect(() => decryptCredentials(enc, masterKey, { userId: "u2", exchange: "BINGX" })).toThrow();
   });
 
   it("rejects a master key that is not 32 bytes", () => {

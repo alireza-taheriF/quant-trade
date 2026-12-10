@@ -1,0 +1,193 @@
+{
+ "config_sha256": "885bf726f3678edd5f5186a23800dba34b3b013b4c8efd0ad1b2dc21d8be2e13",
+ "holdout_start": "2025-12-09 00:00:00+00:00",
+ "holdout_end": "2026-12-09 00:00:00+00:00",
+ "results": {
+  "1h": {
+   "final": 6128.93,
+   "return_pct": -38.71,
+   "max_dd_pct": -43.46,
+   "sharpe": -2.85,
+   "trades": 922,
+   "win_rate_pct": 44.1,
+   "avg_trade_bp": -25.8,
+   "long_share_pct": 28.4,
+   "stops_pct": 9.5,
+   "btc_hold_final": 5235.6,
+   "basket_hold_final": 4141.88,
+   "monthly_pnl": {
+    "2025-12": -191.62,
+    "2026-01": -171.4,
+    "2026-02": -1553.6,
+    "2026-03": 240.62,
+    "2026-04": -557.37,
+    "2026-05": -141.16,
+    "2026-06": -329.37,
+    "2026-07": -464.71,
+    "2026-08": -940.37,
+    "2026-09": -180.16,
+    "2026-10": 152.05,
+    "2026-11": 29.66,
+    "2026-12": 231.43
+   },
+   "by_symbol_pnl": {
+    "ADAUSDT": -840.17,
+    "AVAXUSDT": -310.97,
+    "BNBUSDT": -136.08,
+    "BTCUSDT": -79.11,
+    "DOGEUSDT": -320.25,
+    "DOTUSDT": -787.2,
+    "ETHUSDT": 271.03,
+    "LINKUSDT": -343.31,
+    "SOLUSDT": -618.16,
+    "XRPUSDT": -711.77
+   },
+   "by_session": {
+    "asia": {
+     "trades": 173,
+     "pnl": -1160.23,
+     "win_rate_pct": 48.0
+    },
+    "europe": {
+     "trades": 232,
+     "pnl": -497.25,
+     "win_rate_pct": 46.6
+    },
+    "late": {
+     "trades": 60,
+     "pnl": -242.52,
+     "win_rate_pct": 41.7
+    },
+    "us": {
+     "trades": 457,
+     "pnl": -1976.0,
+     "win_rate_pct": 41.8
+    }
+   }
+  },
+  "30m": {
+   "final": 10783.53,
+   "return_pct": 7.84,
+   "max_dd_pct": -11.58,
+   "sharpe": 0.65,
+   "trades": 431,
+   "win_rate_pct": 49.0,
+   "avg_trade_bp": 9.9,
+   "long_share_pct": 100.0,
+   "stops_pct": 7.0,
+   "btc_hold_final": 5218.62,
+   "basket_hold_final": 4128.55,
+   "monthly_pnl": {
+    "2025-12": -477.04,
+    "2026-01": 825.25,
+    "2026-02": 839.92,
+    "2026-03": -190.66,
+    "2026-04": -169.8,
+    "2026-05": 43.63,
+    "2026-06": -257.16,
+    "2026-07": -133.44,
+    "2026-08": -86.03,
+    "2026-09": -24.72,
+    "2026-10": 112.03,
+    "2026-11": 184.48,
+    "2026-12": 117.09
+   },
+   "by_symbol_pnl": {
+    "ADAUSDT": -87.12,
+    "AVAXUSDT": -305.62,
+    "BNBUSDT": -73.11,
+    "BTCUSDT": 4.72,
+    "DOGEUSDT": -16.01,
+    "DOTUSDT": 262.17,
+    "ETHUSDT": 470.95,
+    "LINKUSDT": 214.26,
+    "SOLUSDT": 191.41,
+    "XRPUSDT": 121.88
+   },
+   "by_session": {
+    "asia": {
+     "trades": 81,
+     "pnl": 871.95,
+     "win_rate_pct": 51.9
+    },
+    "europe": {
+     "trades": 102,
+     "pnl": 985.18,
+     "win_rate_pct": 54.9
+    },
+    "late": {
+     "trades": 86,
+     "pnl": 377.69,
+     "win_rate_pct": 55.8
+    },
+    "us": {
+     "trades": 162,
+     "pnl": -1451.28,
+     "win_rate_pct": 40.1
+    }
+   }
+  },
+  "15m": {
+   "final": 5978.17,
+   "return_pct": -40.22,
+   "max_dd_pct": -43.11,
+   "sharpe": -2.51,
+   "trades": 3684,
+   "win_rate_pct": 44.3,
+   "avg_trade_bp": -6.7,
+   "long_share_pct": 28.6,
+   "stops_pct": 9.6,
+   "btc_hold_final": 5215.35,
+   "basket_hold_final": 4125.61,
+   "monthly_pnl": {
+    "2025-12": -166.37,
+    "2026-01": 411.79,
+    "2026-02": -248.92,
+    "2026-03": -593.95,
+    "2026-04": -675.94,
+    "2026-05": -745.83,
+    "2026-06": 359.16,
+    "2026-07": -435.27,
+    "2026-08": -293.85,
+    "2026-09": -295.11,
+    "2026-10": -463.75,
+    "2026-11": -529.45,
+    "2026-12": -344.35
+   },
+   "by_symbol_pnl": {
+    "ADAUSDT": -503.16,
+    "AVAXUSDT": -113.2,
+    "BNBUSDT": -757.61,
+    "BTCUSDT": -589.06,
+    "DOGEUSDT": -428.14,
+    "DOTUSDT": -627.9,
+    "ETHUSDT": -431.11,
+    "LINKUSDT": 19.16,
+    "SOLUSDT": 106.94,
+    "XRPUSDT": -697.74
+   },
+   "by_session": {
+    "asia": {
+     "trades": 324,
+     "pnl": -709.13,
+     "win_rate_pct": 38.0
+    },
+    "europe": {
+     "trades": 712,
+     "pnl": -510.03,
+     "win_rate_pct": 47.8
+    },
+    "late": {
+     "trades": 385,
+     "pnl": -231.91,
+     "win_rate_pct": 38.2
+    },
+    "us": {
+     "trades": 2263,
+     "pnl": -2570.76,
+     "win_rate_pct": 45.2
+    }
+   }
+  }
+ }
+}

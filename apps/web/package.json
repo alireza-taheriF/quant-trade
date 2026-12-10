@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "@fontsource/vazirmatn": "^5.2.5",
+    "ccxt": "^4.5.97",
+    "lightweight-charts": "^5.4.0",
     "lucide-react": "^0.468.0",
     "next": "15.5.29",
     "pg": "^8.13.1",

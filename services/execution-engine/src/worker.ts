@@ -135,6 +135,59 @@ export async function processPanicRequests(d: Deps): Promise<number> {
   return rows.length;
 }
 
+/** هشدار تلگرام به کاربر (اگر ربات تلگرامش وصل باشد). شکست ارسال، حلقه را متوقف نمی‌کند. */
+export function telegramNotifier(query: Query, token = process.env.TELEGRAM_BOT_TOKEN, fetchFn: typeof fetch = fetch) {
+  return async (userId: string, text: string): Promise<boolean> => {
+    if (!token) return false;
+    const { rows } = await query(`SELECT telegram_chat_id FROM telegram_links WHERE user_id = $1 AND is_active`, [userId]);
+    const chat = rows[0]?.telegram_chat_id;
+    if (!chat) return false;
+    try {
+      const r = await fetchFn(`https://api.telegram.org/bot${token}/sendMessage`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ chat_id: String(chat), text }),
+        signal: AbortSignal.timeout(8000),
+      });
+      return r.ok;
+    } catch {
+      return false;
+    }
+  };
+}
+
+/**
+ * Venue هر ربات: PAPER با PaperExchange و قیمت عمومی CCXT (بدون کلید)، LIVE با کلید رمزگشایی‌شده کاربر.
+ * صرافی قیمت Paper با PAPER_PRICE_EXCHANGE (شناسه CCXT، پیش‌فرض binance) عوض می‌شود.
+ */
+export async function makeVenueFactory(query: Query, masterKeyHex: string) {
+  const ccxt = (await import("ccxt")).default as unknown as Record<string, new (cfg: Record<string, unknown>) => any>;
+  const { paperVenue, liveVenue } = await import("./runner");
+  const publicClients: Record<string, any> = {};
+  const feedFor = (marketType: string) => {
+    const id = process.env.PAPER_PRICE_EXCHANGE ?? "binance";
+    const key = `${id}:${marketType}`;
+    publicClients[key] ??= new ccxt[id]({ enableRateLimit: true, options: { defaultType: marketType === "FUTURES" ? "swap" : "spot" } });
+    return async (symbol: string) => {
+      const t = await publicClients[key].fetchTicker(symbol);
+      return { bid: t.bid ?? undefined, ask: t.ask ?? undefined, last: t.last ?? undefined };
+    };
+  };
+  const initialCash = Number(process.env.PAPER_INITIAL_USDT ?? 10_000);
+  const takerFee = Number(process.env.LIVE_TAKER_FEE ?? 0.001);
+  const slippage = Number(process.env.LIVE_SLIPPAGE_EST ?? 0.0005);
+  return async (bot: import("./runner").Bot) => {
+    if (bot.exec_mode === "PAPER") return paperVenue(query, bot, feedFor(bot.market_type), initialCash);
+    if (!bot.exchange_key_id) throw new Error("LIVE_BOT_WITHOUT_EXCHANGE_KEY");
+    const { rows } = await query(`SELECT * FROM exchange_api_keys WHERE id = $1 AND user_id = $2 AND is_active`, [bot.exchange_key_id, bot.follower_id]);
+    if (!rows[0]) throw new Error("EXCHANGE_KEY_NOT_ACTIVE");
+    const c = creds(rows[0] as KeyRow, masterKeyHex);
+    const client = createExchangeClient({ exchange: rows[0].exchange, apiKey: c.apiKey, secret: c.secret } as Parameters<typeof createExchangeClient>[0]);
+    if (bot.market_type === "SPOT") (client as any).options = { ...(client as any).options, defaultType: "spot" };
+    return liveVenue(client as any, bot, { takerFee, slippage }, query);
+  };
+}
+
 /** حلقه اصلی: LISTEN برای واکنش فوری + پیمایش هر ۵ ثانیه به‌عنوان پشتیبان. */
 export async function main(): Promise<void> {
   const { Client } = await import("pg");
@@ -159,6 +212,25 @@ export async function main(): Promise<void> {
   pg.on("notification", () => void tick());
   setInterval(() => void tick(), 5000);
   await tick();
+
+  // حلقه ربات‌ها (لایو و Paper، یک مسیر): پایش ریسک، Kill Switch، سقف روزانه، اجرای سیگنال — هر ۶۰ ثانیه
+  const { runOnce } = await import("./runner");
+  const runnerDeps = { query: deps.query, venueFor: await makeVenueFactory(deps.query, masterKeyHex), notify: telegramNotifier(deps.query) };
+  let running = false;
+  const botTick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const res = await runOnce(runnerDeps);
+      for (const r of res) if (r.action !== "NONE") console.log("bot", r);
+    } catch (e) {
+      console.error("runner tick failed", e);
+    } finally {
+      running = false;
+    }
+  };
+  setInterval(() => void botTick(), Number(process.env.RUNNER_INTERVAL_MS ?? 60_000));
+  await botTick();
 }
 
 if (process.argv[1]?.endsWith("worker.ts") || process.argv[1]?.endsWith("worker.js")) {
