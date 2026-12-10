@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -40,7 +41,17 @@ def record(entry: dict, path: Path = DEFAULT_PATH, cap: int = MAX_TRIALS) -> dic
     entry = {"trial": len(trials) + 1, "recorded_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), **entry}
     with path.open("a") as f:
         f.write(json.dumps(entry, ensure_ascii=False, default=float) + "\n")
+        f.flush()
+        os.fsync(f.fileno())
     return entry
+
+
+def find(path: Path, **match) -> dict | None:
+    """برای ادامه اجرا (resume): آزمایشی که قبلاً با همین مشخصات ثبت شده را برمی‌گرداند."""
+    for t in load(path):
+        if all(t.get(k) == v for k, v in match.items()):
+            return t
+    return None
 
 
 def deflated_sharpe(daily_returns: np.ndarray, trial_sharpes: list[float]) -> dict:

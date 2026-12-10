@@ -6,6 +6,11 @@
 - ۸ پیکربندی × (ML و بدون مدل) در DEV → انتخاب طبق selection_rule → CONFIRM برای هر دو انتخاب.
 - همه در همان دفتر آزمایش (trials.jsonl، سقف مشترک ۵۰) ثبت می‌شوند.
 - گزارش: reports/alpha3b_results.json + CSV معاملات و منحنی سرمایه.
+
+Checkpoint/Resume: خروجی walk-forward هر پیکربندی در <out>/3b_cache/ ذخیره می‌شود (نوشتن اتمی) و هر
+آزمایش بلافاصله (با fsync) در دفتر ثبت می‌شود. اجرای دوباره با همان دستور، آزمایش‌های ثبت‌شده
+(همان prereg_sha + phase + kind + config_hash) را دوباره ثبت نمی‌کند و پیش‌بینی‌های ذخیره‌شده را می‌خواند؛
+شبیه‌سازی معاملات قطعی است، پس نتیجه یکسان است.
 """
 from __future__ import annotations
 
@@ -25,7 +30,7 @@ from alpha3.barrier_theory import simulate_base_rate  # noqa: E402
 from alpha3.data import load_market  # noqa: E402
 from alpha3.labels import BarrierSpec  # noqa: E402
 from alpha3.pipeline import Config, baseline_decisions, build_candidates, decide, evaluate, walk_forward  # noqa: E402
-from alpha3.registry import DEFAULT_PATH, config_hash, deflated_sharpe, load, record  # noqa: E402
+from alpha3.registry import DEFAULT_PATH, config_hash, deflated_sharpe, find, load, record  # noqa: E402
 
 HERE = Path(__file__).parent
 PREREG = HERE / "preregistration_3b.json"
@@ -59,12 +64,29 @@ def main(argv=None) -> int:
         print(f"ABORT: {len(m.symbols)} symbols < {need} required by preregistration_3b (no trials recorded)")
         return 2
     used = len(load(reg))
+    done = sum(1 for t in load(reg) if t.get("prereg_sha256") == sha)
     planned = pre["trial_budget"]["planned_3b"]
-    if used + planned > pre["trial_budget"]["max_total"]:
+    if used + planned - done > pre["trial_budget"]["max_total"]:
         print(f"ABORT: {used} trials used + {planned} planned > budget")
         return 2
     fp = {"symbols": len(m.symbols), "h4_last": str(max(d.index.max() for d in m.h4.values()))}
-    print(f"symbols={len(m.symbols)} prereg_3b={sha[:12]} registry_used={used}", flush=True)
+    print(f"symbols={len(m.symbols)} prereg_3b={sha[:12]} registry_used={used} already_done_3b={done}", flush=True)
+    cache = Path(a.out) / "3b_cache"
+    cache.mkdir(parents=True, exist_ok=True)
+
+    def cached_wf(c, cfg):
+        f = cache / f"wf_{cfg.primary}_H{cfg.horizon_bars}_k{cfg.tp_atr}_{sha[:8]}.parquet"
+        if f.exists():
+            return pd.read_parquet(f)
+        pred = walk_forward(c, cfg)
+        tmp = f.with_suffix(".tmp")
+        pred.to_parquet(tmp)
+        tmp.replace(f)
+        return pred
+
+    def rec(entry):
+        old = find(reg, prereg_sha256=sha, phase=entry["phase"], kind=entry["kind"], config_hash=entry["config_hash"])
+        return old if old else record(entry, reg)
     dev, con = pre["periods"]["dev"], pre["periods"]["confirm"]
     c0 = pd.Timestamp(pre["data"]["candidate_start"], tz="UTC")
     cost_p, cost_s = pre["costs"]["primary"], pre["costs"]["survivorship_sensitivity"]
@@ -77,13 +99,13 @@ def main(argv=None) -> int:
                 cfg = replace(base, primary=prim, horizon_bars=H, tp_atr=k)
                 c = build_candidates(m, cfg)
                 c = c[c["t"] >= c0].reset_index(drop=True)
-                pred = walk_forward(c, cfg)
+                pred = cached_wf(c, cfg)
                 for kind, dec in (("ML", decide(pred, cfg) if len(pred) else pred), ("BASELINE", baseline_decisions(c, cfg))):
                     ev = evaluate(m, dec, cfg, *dev) if len(dec) else {"metrics": {"trades": 0}, "trades": pd.DataFrame()}
-                    e = record({"phase": "3B-DEV", "kind": kind, "config": asdict(cfg), "config_hash": config_hash({**asdict(cfg), "kind": kind}),
+                    e = rec({"phase": "3B-DEV", "kind": kind, "config": asdict(cfg), "config_hash": config_hash({**asdict(cfg), "kind": kind}),
                                 "prereg_sha256": sha, "data": fp, "candidates_total": int(len(c)),
                                 "base_rate_tp_first": round(float(c[c["t"] < pd.Timestamp(dev[1], tz="UTC")]["label"].mean()), 4),
-                                "metrics": clean(ev["metrics"])}, reg)
+                                "metrics": clean(ev["metrics"])})
                     runs.append({"kind": kind, "cfg": cfg, "dec": dec, "ev_dev": ev, "trial": e["trial"], "cands": c})
                     print(f"trial {e['trial']:2d} {kind:8s} {prim:10s} H={H} tp_atr={k} → " + json.dumps(clean(ev["metrics"])), flush=True)
 
@@ -94,12 +116,17 @@ def main(argv=None) -> int:
 
     report = {"prereg_3b_sha256": sha, "data": fp, "chosen": {}}
     seen = set(pre["data"]["seen_symbols_phase3"])
-    for kind in ("ML", "BASELINE"):
+    picked = {}
+    for kind in ("ML", "BASELINE"):          # اول هر دو CONFIRM ثبت شوند، بعد DSR با همه آزمایش‌ها
         r = choose(kind)
+        ev_con = evaluate(m, r["dec"], r["cfg"], *con)
+        cfg = r["cfg"]
+        e = rec({"phase": "3B-CONFIRM", "kind": kind, "config": asdict(cfg), "config_hash": config_hash({**asdict(cfg), "kind": kind}),
+                 "prereg_sha256": sha, "data": fp, "metrics": clean(ev_con["metrics"])})
+        picked[kind] = (r, ev_con, e)
+    for kind in ("ML", "BASELINE"):
+        r, ev_con, e = picked[kind]
         cfg, dec = r["cfg"], r["dec"]
-        ev_con = evaluate(m, dec, cfg, *con)
-        e = record({"phase": "3B-CONFIRM", "kind": kind, "config": asdict(cfg), "config_hash": config_hash({**asdict(cfg), "kind": kind}),
-                    "prereg_sha256": sha, "data": fp, "metrics": clean(ev_con["metrics"])}, reg)
         all_sr = [t["metrics"].get("sharpe_daily_ann", 0.0) / np.sqrt(365) for t in load(reg) if "metrics" in t]
         out = {"config": asdict(cfg), "trial_dev": r["trial"], "trial_confirm": e["trial"]}
         for per, ev, (s, en) in (("dev", r["ev_dev"], dev), ("confirm", ev_con, con)):
@@ -119,6 +146,11 @@ def main(argv=None) -> int:
         out["base_rate_real_dev"] = round(float(cd[(cd["t"] >= pd.Timestamp(dev[0], tz="UTC")) & (cd["t"] < pd.Timestamp(dev[1], tz="UTC"))]["label"].mean()), 4)
         out["base_rate_zero_drift"] = simulate_base_rate(max(atr_med, 0.005), BarrierSpec(tp_atr=cfg.tp_atr, horizon_bars=cfg.horizon_bars), n=5000)
         report["chosen"][kind] = out
+        for per, ev in (("dev", r["ev_dev"]), ("confirm", ev_con)):
+            if "equity" not in ev:
+                continue
+            ev["trades"].to_csv(Path(a.out) / f"alpha3b_{kind.lower()}_{per}_trades.csv", index=False)
+            ev["equity"].to_csv(Path(a.out) / f"alpha3b_{kind.lower()}_{per}_equity.csv")
     # ارزش افزوده مدل: ML منهای بنچمارکِ همان پیکربندی
     ml = report["chosen"]["ML"]
     same_base = next(r for r in runs if r["kind"] == "BASELINE" and r["cfg"] == next(x for x in runs if x["trial"] == ml["trial_dev"])["cfg"])
