@@ -133,12 +133,24 @@ def walk_forward(c: pd.DataFrame, cfg: Config, end: pd.Timestamp | None = None) 
     return pd.concat(preds, ignore_index=True) if preds else pd.DataFrame()
 
 
+def baseline_decisions(c: pd.DataFrame, cfg: Config) -> pd.DataFrame:
+    """بنچمارک بدون مدل (فاز ۳B): هر کاندید قاعده اولیه در دوره آزمون، فقط با فیلتر رژیم.
+    همان سدها، همان شبیه‌ساز و هزینه؛ تنها تفاوت با Meta-Labeling نبودن مدل است.
+    اولویت ورودهای هم‌زمان (چون p ندارد): بیشترین مومنتوم ۶ کندلی (ret_6)."""
+    d = c[c["t"] >= pd.Timestamp(cfg.wf_start, tz="UTC")].copy()
+    d["p"] = np.nan
+    d["p_req"] = required_win_prob(d["tp_pct"].to_numpy(), d["sl_pct"].to_numpy(), cfg.target_gross_edge)
+    d["take"] = d["regime_on"].to_numpy(bool) if cfg.use_regime else True
+    d["priority"] = d["ret_6"].fillna(-np.inf)
+    return d.reset_index(drop=True)
+
+
 def decide(pred: pd.DataFrame, cfg: Config) -> pd.DataFrame:
     p_req = required_win_prob(pred["tp_pct"].to_numpy(), pred["sl_pct"].to_numpy(), cfg.target_gross_edge)
     take = pred["p"].to_numpy() >= p_req + cfg.margin
     if cfg.use_regime:
         take &= pred["regime_on"].to_numpy(bool)
-    return pred.assign(p_req=p_req, take=take)
+    return pred.assign(p_req=p_req, take=take, priority=pred["p"].to_numpy() - p_req)
 
 
 def simulate(dec: pd.DataFrame, cfg: Config, closes: dict[str, pd.Series]) -> tuple[pd.Series, pd.DataFrame]:
@@ -148,7 +160,7 @@ def simulate(dec: pd.DataFrame, cfg: Config, closes: dict[str, pd.Series]) -> tu
     هزینه هر طرف fee + slippage. حداکثر max_positions هم‌زمان، یک پوزیشن در هر نماد، هر ورود
     alloc × ارزش لحظه‌ای (حداکثر نقد موجود). اولویت ورودهای هم‌زمان: بیشترین p − p_req."""
     side_cost = cfg.fee + cfg.slippage
-    cands = dec[dec["take"]].assign(edge=lambda d: d["p"] - d["p_req"]).sort_values(["entry_time", "edge"], ascending=[True, False])
+    cands = dec[dec["take"]].sort_values(["entry_time", "priority", "sym"], ascending=[True, False, True])
     if cands.empty:
         return pd.Series(dtype=float), pd.DataFrame()
     t0, t1 = cands["entry_time"].min(), cands["exit_time"].max()
@@ -216,11 +228,23 @@ def run(m: Market, cfg: Config, candidates: pd.DataFrame | None = None) -> dict:
     return {"config": asdict(cfg), "candidates": len(c), "pred": dec}
 
 
-def evaluate(m: Market, dec: pd.DataFrame, cfg: Config, start: str, end: str) -> dict:
-    """شبیه‌سازی جدا روی یک دوره (ورودهای همان دوره، شروع با سرمایه اولیه)."""
+def evaluate(m: Market, dec: pd.DataFrame, cfg: Config, start: str, end: str, *, exclude_symbols: set[str] | None = None,
+             only_symbols: set[str] | None = None) -> dict:
+    """شبیه‌سازی جدا روی یک دوره (ورودهای همان دوره، شروع با سرمایه اولیه).
+
+    منحنی سرمایه روزانه روی **کل تقویم دوره** ساخته می‌شود (روزهای بی‌معامله با ارزش ثابت)، پس Sharpe و
+    افت حداکثر روزهای بیکار را هم می‌بینند (اصلاح فاز ۳B: در فاز ۳ فقط روزهای فعال حساب می‌شد).
+    exclude_symbols / only_symbols برای آزمون‌های حساسیت سوگیری بقا."""
     a, b = pd.Timestamp(start, tz="UTC"), pd.Timestamp(end, tz="UTC")
     part = dec[(dec["entry_time"] >= a) & (dec["entry_time"] < b)]
+    if exclude_symbols:
+        part = part[~part["sym"].isin(exclude_symbols)]
+    if only_symbols is not None:
+        part = part[part["sym"].isin(only_symbols)]
     eq, tr = simulate(part, cfg, {s: d["close"] for s, d in m.h4.items()})
-    out = metrics(eq, tr, cfg) if len(tr) else {"trades": 0, "net_pnl": 0.0}
-    out |= {"period": [start, end], "candidates": int(len(part)), "taken_signals": int(part["take"].sum()) if len(part) else 0}
-    return {"metrics": out, "equity": eq, "trades": tr}
+    days = pd.date_range(a, b - pd.Timedelta(days=1), freq="1D")
+    daily = eq.resample("1D").last().reindex(days).ffill().fillna(cfg.initial) if len(eq) else pd.Series(cfg.initial, index=days)
+    out = metrics(daily, tr, cfg) if len(tr) else {"trades": 0, "net_pnl": 0.0, "sharpe_daily_ann": 0.0, "max_dd_pct": 0.0}
+    out |= {"period": [start, end], "candidates": int(len(part)), "taken_signals": int(part["take"].sum()) if len(part) else 0,
+            "days": len(days), "cost_per_side": cfg.fee + cfg.slippage}
+    return {"metrics": out, "equity": daily, "trades": tr}

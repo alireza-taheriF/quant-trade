@@ -141,10 +141,61 @@ def test_simulate_costs_and_mark_to_market_drawdown():
     idx = pd.date_range("2024-01-01", periods=6, freq="4h", tz="UTC")
     closes = {"X": pd.Series([100, 100, 80, 90, 110, 110], index=idx, dtype=float)}
     dec = pd.DataFrame([{"sym": "X", "t": idx[0], "entry_time": idx[1], "exit_time": idx[4], "entry": 100.0, "exit": 110.0,
-                         "reason": "TP", "ret_gross": 0.10, "p": 0.6, "p_req": 0.48, "take": True}])
+                         "reason": "TP", "ret_gross": 0.10, "p": 0.6, "p_req": 0.48, "take": True, "priority": 0.12}])
     cfg = Config(alloc=1.0, max_positions=1)
     eq, tr = simulate(dec, cfg, closes)
     side = 0.0015
     assert tr.iloc[0]["net_ret"] == pytest.approx(1.10 * (1 - side) ** 2 - 1)
     # افت روی کندل ۸۰ دیده می‌شود (ارزش‌گذاری لحظه‌ای، نه قیمت ورود)
     assert eq.min() == pytest.approx(10_000 * (1 - side) * 0.8)
+
+
+# ── فاز ۳B ──
+def test_baseline_takes_every_regime_on_candidate_after_wf_start():
+    from alpha3.pipeline import baseline_decisions
+    t = pd.date_range("2020-12-30", periods=6, freq="1D", tz="UTC")
+    c = pd.DataFrame({"t": t, "tp_pct": 0.06, "sl_pct": 0.03, "regime_on": [True, True, True, False, True, False], "ret_6": [1, 2, 3, 4, 5, 6.0]})
+    d = baseline_decisions(c, Config(wf_start="2021-01-01"))
+    assert len(d) == 4 and d["take"].tolist() == [True, False, True, False]
+    assert d["p"].isna().all() and d["p_req"].iloc[0] == pytest.approx((0.009 + 0.03) / 0.09)
+
+
+def test_evaluate_uses_full_calendar_and_cost_override():
+    from alpha3.data import Market
+    from alpha3.pipeline import evaluate
+    idx = pd.date_range("2024-01-01", periods=6 * 60, freq="4h", tz="UTC")
+    px = pd.DataFrame({"open": 100.0, "high": 100.0, "low": 100.0, "close": 100.0}, index=idx)
+    px.loc[idx[20]:, ["open", "high", "low", "close"]] = 110.0
+    m = Market({"X": px}, {}, pd.DataFrame())
+    dec = pd.DataFrame([{"sym": "X", "t": idx[0], "entry_time": idx[1], "exit_time": idx[20], "entry": 100.0, "exit": 110.0,
+                         "reason": "TP", "ret_gross": 0.10, "tp_pct": 0.1, "sl_pct": 0.05, "p": 0.6, "p_req": 0.4, "take": True, "priority": 0.2}])
+    cfg = Config(alloc=1.0, max_positions=1)
+    a = evaluate(m, dec, cfg, "2024-01-01", "2024-03-01")
+    b = evaluate(m, dec, Config(alloc=1.0, max_positions=1, fee=0.001, slippage=0.001), "2024-01-01", "2024-03-01")
+    assert a["metrics"]["days"] == 60 and len(a["equity"]) == 60          # همه روزهای تقویم، نه فقط روزهای فعال
+    assert a["equity"].iloc[0] == pytest.approx(10_000, rel=0.002) and a["equity"].iloc[-1] == a["equity"].iloc[10]
+    assert b["metrics"]["net_pnl"] < a["metrics"]["net_pnl"]
+    assert evaluate(m, dec, cfg, "2024-01-01", "2024-03-01", exclude_symbols={"X"})["metrics"]["trades"] == 0
+
+
+def test_zero_drift_base_rate_never_exceeds_one_third_by_much():
+    from alpha3.barrier_theory import simulate_base_rate
+    r = simulate_base_rate(0.025, BarrierSpec(tp_atr=3.0, horizon_bars=60), n=3000)
+    assert 0.30 <= r["base_rate_tp_first"] <= 0.38 and r["timeout"] < 0.02
+
+
+def test_3b_refuses_small_store(tmp_path):
+    from alpha3.run_trials_3b import main
+    import shutil
+    # فروشگاه کوچک مصنوعی با ۳ نماد → اجرا متوقف، هیچ آزمایشی ثبت نمی‌شود
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "data-pipeline"))
+    from pipeline.ohlcv_store import OhlcvStore
+    st = OhlcvStore(tmp_path, "binance")
+    idx = pd.date_range("2019-01-01", periods=3000, freq="4h", tz="UTC")
+    for s in ("BTC", "AAA", "BBB"):
+        df = pd.DataFrame({"open": 1.0, "high": 1.01, "low": 0.99, "close": 1.0, "volume": 1.0, "quote_volume": 5e7}, index=idx)
+        st.append(s, "4h", df)
+        st.append(s, "1d", df.resample("1D").agg({"open": "first", "high": "max", "low": "min", "close": "last", "volume": "sum", "quote_volume": "sum"}))
+    reg = tmp_path / "t.jsonl"
+    assert main(["--store", str(tmp_path), "--registry", str(reg), "--out", str(tmp_path / "o")]) == 2
+    assert not reg.exists()

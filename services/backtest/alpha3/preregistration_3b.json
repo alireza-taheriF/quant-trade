@@ -1,0 +1,82 @@
+{
+ "_doc": "پیش‌ثبت فاز ۳B. قبل از دریافت داده ۱۰۰ ارز طراحی و قفل شده و روی هیچ داده واقعی اجرا نشده است. تغییر بعد از دیدن نتیجه ممنوع.",
+ "registered_at": "2026-12-10",
+ "design_basis": {
+  "_doc": "طراحی شبکه فقط بر اساس شبیه‌سازی گام تصادفی بدون رانش (alpha3/barrier_theory.py)، بدون داده واقعی.",
+  "finding_1": "با نسبت ۲:۱، نرخ پایه «اول حد سود» در بازار بدون لبه حتی با افق نامحدود حدود ۳۴–۳۵٪ است (نظری ۱/۳). رسیدن به ۳۵–۴۰٪ فقط با رانش واقعی (لبه) ممکن است، نه با طراحی سد.",
+  "finding_2": "افق ۳۰–۶۰ کندل نرخ پایه بدون لبه را از ~۲۰٪ (افق ۱۲) به ~۳۴٪ می‌رساند (پایان زمان تقریباً حذف می‌شود).",
+  "finding_3": "ضریب ATR کوچک‌تر، با هدف ثابت لبه ناخالص ۰٫۹٪، نرخ برد لازم را بالا می‌برد (۲×ATR روی BTC: ۵۳٪). پس در شبکه نیست.",
+  "finding_4": "کمترین فاصله «نرخ لازم − نرخ بدون لبه»: سد پهن + افق بلند (۴٫۵×ATR و ۶۰ کندل روی آلت‌ها: ~۵ واحد درصد).",
+  "reference_phase3": "در فاز ۳ (۱۰ ارز، افق ۱۲، ۳×ATR) نرخ پایه واقعی ۲۶٪ بود در برابر ~۲۰٪ بدون لبه؛ یعنی قاعده شکست احتمالاً رانش مثبت دارد."
+ },
+ "data": {
+  "store": "OhlcvStore(<root>, 'binance') از دانلودر download_universe.py",
+  "min_symbols_required": 50,
+  "_min_symbols_note": "اگر کمتر از ۵۰ نماد 4h+1d باشد، اجرا متوقف می‌شود (جلوگیری از اجرای تصادفی روی آرشیو ۱۰ ارز دیده‌شده).",
+  "candidate_start": "2020-01-01",
+  "warmup_load_start": "2019-01-01",
+  "universe": {"top_n": 100, "min_volume_usd": 20000000, "min_history_days": 90},
+  "seen_symbols_phase3": ["ADA", "AVAX", "BNB", "BTC", "DOGE", "DOT", "ETH", "LINK", "SOL", "XRP"]
+ },
+ "periods": {
+  "train_only": ["2020-01-01", "2021-01-01"],
+  "dev": ["2021-01-01", "2024-07-01"],
+  "confirm": ["2024-07-01", "2026-12-09"]
+ },
+ "fixed": {
+  "barriers": {"tp_floor": 0.03, "rr": 2.0, "sl": "tp / rr (حداقل ۱٫۵٪) — تأییدشده معمار"},
+  "target_gross_edge": 0.009,
+  "decision_ml": "regime_on AND p_calibrated >= (0.009 + SL) / (TP + SL)",
+  "decision_baseline": "regime_on (هر کاندید قاعده اولیه، بدون مدل)؛ اولویت ورود هم‌زمان: بیشترین ret_6",
+  "margin": 0.0,
+  "portfolio": {"initial_usd": 10000, "max_positions": 5, "alloc_per_position": 0.2, "spot_long_only": true},
+  "model": "همان فاز ۳: HistGradientBoostingClassifier + Isotonic، walk-forward فصلی با پاکسازی، embargo ۲ روز",
+  "metrics_calendar": "Sharpe و افت حداکثر روی کل تقویم دوره (روزهای بی‌معامله با ارزش ثابت) — اصلاح سوگیری فاز ۳"
+ },
+ "costs": {
+  "primary": {"fee": 0.001, "slippage": 0.0005, "round_trip": 0.003},
+  "survivorship_sensitivity": {"fee": 0.001, "slippage": 0.001, "round_trip": 0.004}
+ },
+ "grid": {
+  "primary": ["breakout20", "breakout55"],
+  "horizon_bars": [30, 60],
+  "tp_atr": [3.0, 4.5],
+  "_ml_configs": 8,
+  "_baseline_configs": 8,
+  "_note": "هر پیکربندی یک بار با مدل (Meta-Labeling) و یک بار بدون مدل اجرا می‌شود. pullback حذف شد (در فاز ۳ کمتر از ۱۵ معامله در DEV)."
+ },
+ "selection_rule": {
+  "ml": "بیشترین Sharpe تقویمی DEV (هزینه ۰٫۳٪) بین پیکربندی‌های ML با ≥ ۱۵۰ معامله در DEV. تساوی: افق کوتاه‌تر، سپس tp_atr کوچک‌تر.",
+  "baseline": "همان قاعده بین ۸ بنچمارک بدون مدل.",
+  "deploy_choice": "اگر بنچمارک بدون مدل همه معیارها را پاس کند و Sharpe تقویمی ML در DEV و CONFIRM هر دو از بنچمارکِ همان پیکربندی بیشتر نباشد، بنچمارک (ساده‌تر) انتخاب می‌شود."
+ },
+ "trial_budget": {
+  "max_total": 50,
+  "already_used_phase3": 13,
+  "planned_3b": 18,
+  "_breakdown": "۸ ML + ۸ بنچمارک در DEV + ۱ CONFIRM برای ML انتخاب‌شده + ۱ CONFIRM برای بنچمارک انتخاب‌شده",
+  "dsr_trial_count": "همه آزمایش‌های ثبت‌شده در دفتر (فاز ۳ + ۳B) تا لحظه ارزیابی"
+ },
+ "reports_for_chosen": [
+  "DEV و CONFIRM با هزینه ۰٫۳٪ و ۰٫۴٪",
+  "ارزش افزوده مدل: ML منهای بنچمارکِ همان پیکربندی (Sharpe، سود خالص، PF، تعداد معامله) در DEV و CONFIRM",
+  "سوگیری بقا ۱: نتیجه بدون ۳ نماد با بیشترین سود (هر دوره جدا)",
+  "سوگیری بقا ۲: CONFIRM فقط روی نمادهای دیده‌نشده (خارج از seen_symbols_phase3)",
+  "نرخ پایه واقعی «اول حد سود» در برابر نرخ بدون لبه (barrier_theory) برای همان سد"
+ ],
+ "acceptance_for_paper_trading": {
+  "_note": "همه باید برقرار باشند، در DEV و CONFIRM جدا.",
+  "at_0.3pct": {
+   "gross_edge_per_trade_min": 0.009,
+   "net_profit_factor_min": 1.3,
+   "max_drawdown_max": 0.15,
+   "net_pnl_positive": true,
+   "trades_min_dev": 150,
+   "trades_min_confirm": 50,
+   "deflated_sharpe_min": 0.95
+  },
+  "at_0.4pct": {"net_pnl_positive": true, "net_profit_factor_min": 1.15},
+  "survivorship": {"net_pnl_positive_without_top3_symbols": true, "confirm_unseen_symbols_net_pnl_positive": true}
+ },
+ "acceptance_for_paper_to_live_1000": "بدون تغییر از preregistration.json فاز ۳"
+}
