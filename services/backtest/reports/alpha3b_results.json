@@ -1,0 +1,457 @@
+{
+ "prereg_3b_sha256": "1e40bf8bec9633b86ec3c0af5c8bad770daf60facd9c8010bfaf7d4c28483e6d",
+ "data": {
+  "symbols": 101,
+  "h4_last": "2026-12-10 04:00:00+00:00"
+ },
+ "chosen": {
+  "ML": {
+   "config": {
+    "primary": "breakout20",
+    "horizon_bars": 30,
+    "margin": 0.0,
+    "tp_atr": 4.5,
+    "tp_floor": 0.03,
+    "rr": 2.0,
+    "target_gross_edge": 0.009,
+    "wf_start": "2021-01-01",
+    "min_train": 300,
+    "embargo_days": 2,
+    "use_regime": true,
+    "max_positions": 5,
+    "alloc": 0.2,
+    "fee": 0.001,
+    "slippage": 0.0005,
+    "initial": 10000.0,
+    "seed": 7
+   },
+   "trial_dev": 16,
+   "trial_confirm": 30,
+   "dev": {
+    "at_0.3pct": {
+     "trades": 215,
+     "win_rate_pct": 47.44,
+     "tp_hit_pct": 37.21,
+     "profit_factor": 1.485,
+     "gross_edge_pct": 3.841,
+     "net_edge_pct": 3.53,
+     "net_pnl": 27133.55,
+     "final_equity": 37133.55,
+     "max_dd_pct": -19.41,
+     "sharpe_daily_ann": 1.385,
+     "period": [
+      "2021-01-01",
+      "2024-07-01"
+     ],
+     "candidates": 8492,
+     "taken_signals": 725,
+     "days": 1277,
+     "cost_per_side": 0.0015
+    },
+    "dsr": {
+     "dsr": 0.1486,
+     "sr": 0.07248,
+     "sr0": 0.10024,
+     "n_trials": 31,
+     "T_days": 1276
+    },
+    "at_0.4pct": {
+     "trades": 215,
+     "win_rate_pct": 47.44,
+     "tp_hit_pct": 37.21,
+     "profit_factor": 1.464,
+     "gross_edge_pct": 3.841,
+     "net_edge_pct": 3.426,
+     "net_pnl": 25568.89,
+     "final_equity": 35568.89,
+     "max_dd_pct": -19.67,
+     "sharpe_daily_ann": 1.346,
+     "period": [
+      "2021-01-01",
+      "2024-07-01"
+     ],
+     "candidates": 8492,
+     "taken_signals": 725,
+     "days": 1277,
+     "cost_per_side": 0.002
+    },
+    "without_top3": {
+     "excluded": [
+      "BNB",
+      "SHIB",
+      "SOL"
+     ],
+     "trades": 200,
+     "win_rate_pct": 44.0,
+     "tp_hit_pct": 33.0,
+     "profit_factor": 1.289,
+     "gross_edge_pct": 2.758,
+     "net_edge_pct": 2.45,
+     "net_pnl": 12334.49,
+     "final_equity": 22334.49,
+     "max_dd_pct": -27.82,
+     "sharpe_daily_ann": 0.923,
+     "period": [
+      "2021-01-01",
+      "2024-07-01"
+     ],
+     "candidates": 7514,
+     "taken_signals": 659,
+     "days": 1277,
+     "cost_per_side": 0.0015
+    }
+   },
+   "confirm": {
+    "at_0.3pct": {
+     "trades": 1,
+     "win_rate_pct": 100.0,
+     "tp_hit_pct": 100.0,
+     "profit_factor": null,
+     "gross_edge_pct": 5.242,
+     "net_edge_pct": 4.927,
+     "net_pnl": 98.53,
+     "final_equity": 10098.53,
+     "max_dd_pct": -0.2,
+     "sharpe_daily_ann": 0.528,
+     "period": [
+      "2024-07-01",
+      "2026-12-09"
+     ],
+     "candidates": 5808,
+     "taken_signals": 1,
+     "days": 891,
+     "cost_per_side": 0.0015
+    },
+    "dsr": {
+     "dsr": 0.0002,
+     "sr": 0.02763,
+     "sr0": 0.10024,
+     "n_trials": 31,
+     "T_days": 890
+    },
+    "at_0.4pct": {
+     "trades": 1,
+     "win_rate_pct": 100.0,
+     "tp_hit_pct": 100.0,
+     "profit_factor": null,
+     "gross_edge_pct": 5.242,
+     "net_edge_pct": 4.822,
+     "net_pnl": 96.43,
+     "final_equity": 10096.43,
+     "max_dd_pct": -0.21,
+     "sharpe_daily_ann": 0.521,
+     "period": [
+      "2024-07-01",
+      "2026-12-09"
+     ],
+     "candidates": 5808,
+     "taken_signals": 1,
+     "days": 891,
+     "cost_per_side": 0.002
+    },
+    "without_top3": {
+     "excluded": [
+      "BNB"
+     ],
+     "trades": 0,
+     "net_pnl": 0.0,
+     "sharpe_daily_ann": 0.0,
+     "max_dd_pct": 0.0,
+     "period": [
+      "2024-07-01",
+      "2026-12-09"
+     ],
+     "candidates": 5531,
+     "taken_signals": 0,
+     "days": 891,
+     "cost_per_side": 0.0015
+    },
+    "unseen_symbols_only": {
+     "trades": 0,
+     "net_pnl": 0.0,
+     "sharpe_daily_ann": 0.0,
+     "max_dd_pct": 0.0,
+     "period": [
+      "2024-07-01",
+      "2026-12-09"
+     ],
+     "candidates": 3460,
+     "taken_signals": 0,
+     "days": 891,
+     "cost_per_side": 0.0015
+    }
+   },
+   "base_rate_real_dev": 0.2493,
+   "base_rate_zero_drift": {
+    "atr_pct": 0.029243472448194714,
+    "tp_pct": 13.16,
+    "sl_pct": 6.58,
+    "horizon_bars": 30,
+    "base_rate_tp_first": 0.238,
+    "sl_first": 0.523,
+    "timeout": 0.239,
+    "mean_gross_ret_pct": 0.405,
+    "required_p_0.9pct": 0.379
+   },
+   "acceptance": {
+    "dev": {
+     "gross_edge": true,
+     "profit_factor": true,
+     "max_drawdown": false,
+     "net_pnl": true,
+     "trades": true,
+     "dsr": false,
+     "cost_0.4": true,
+     "without_top3": true
+    },
+    "confirm": {
+     "gross_edge": true,
+     "profit_factor": false,
+     "max_drawdown": true,
+     "net_pnl": true,
+     "trades": false,
+     "dsr": false,
+     "cost_0.4": false,
+     "without_top3": false,
+     "unseen_symbols": false
+    },
+    "all": false
+   }
+  },
+  "BASELINE": {
+   "config": {
+    "primary": "breakout55",
+    "horizon_bars": 60,
+    "margin": 0.0,
+    "tp_atr": 4.5,
+    "tp_floor": 0.03,
+    "rr": 2.0,
+    "target_gross_edge": 0.009,
+    "wf_start": "2021-01-01",
+    "min_train": 300,
+    "embargo_days": 2,
+    "use_regime": true,
+    "max_positions": 5,
+    "alloc": 0.2,
+    "fee": 0.001,
+    "slippage": 0.0005,
+    "initial": 10000.0,
+    "seed": 7
+   },
+   "trial_dev": 29,
+   "trial_confirm": 31,
+   "dev": {
+    "at_0.3pct": {
+     "trades": 527,
+     "win_rate_pct": 38.9,
+     "tp_hit_pct": 35.1,
+     "profit_factor": 1.039,
+     "gross_edge_pct": 0.989,
+     "net_edge_pct": 0.686,
+     "net_pnl": 4788.28,
+     "final_equity": 14788.28,
+     "max_dd_pct": -54.17,
+     "sharpe_daily_ann": 0.472,
+     "period": [
+      "2021-01-01",
+      "2024-07-01"
+     ],
+     "candidates": 4787,
+     "taken_signals": 2663,
+     "days": 1277,
+     "cost_per_side": 0.0015
+    },
+    "dsr": {
+     "dsr": 0.0033,
+     "sr": 0.02472,
+     "sr0": 0.10024,
+     "n_trials": 31,
+     "T_days": 1276
+    },
+    "at_0.4pct": {
+     "trades": 527,
+     "win_rate_pct": 38.9,
+     "tp_hit_pct": 35.1,
+     "profit_factor": 1.028,
+     "gross_edge_pct": 0.989,
+     "net_edge_pct": 0.585,
+     "net_pnl": 3307.65,
+     "final_equity": 13307.65,
+     "max_dd_pct": -55.49,
+     "sharpe_daily_ann": 0.404,
+     "period": [
+      "2021-01-01",
+      "2024-07-01"
+     ],
+     "candidates": 4787,
+     "taken_signals": 2663,
+     "days": 1277,
+     "cost_per_side": 0.002
+    },
+    "without_top3": {
+     "excluded": [
+      "ADA",
+      "SOL",
+      "XRP"
+     ],
+     "trades": 505,
+     "win_rate_pct": 36.83,
+     "tp_hit_pct": 33.07,
+     "profit_factor": 0.97,
+     "gross_edge_pct": 0.342,
+     "net_edge_pct": 0.042,
+     "net_pnl": -2364.35,
+     "final_equity": 7635.65,
+     "max_dd_pct": -59.99,
+     "sharpe_daily_ann": 0.037,
+     "period": [
+      "2021-01-01",
+      "2024-07-01"
+     ],
+     "candidates": 4180,
+     "taken_signals": 2340,
+     "days": 1277,
+     "cost_per_side": 0.0015
+    }
+   },
+   "confirm": {
+    "at_0.3pct": {
+     "trades": 220,
+     "win_rate_pct": 37.27,
+     "tp_hit_pct": 34.09,
+     "profit_factor": 0.991,
+     "gross_edge_pct": 0.599,
+     "net_edge_pct": 0.297,
+     "net_pnl": -209.9,
+     "final_equity": 9790.1,
+     "max_dd_pct": -43.85,
+     "sharpe_daily_ann": 0.109,
+     "period": [
+      "2024-07-01",
+      "2026-12-09"
+     ],
+     "candidates": 3131,
+     "taken_signals": 1290,
+     "days": 891,
+     "cost_per_side": 0.0015
+    },
+    "dsr": {
+     "dsr": 0.0024,
+     "sr": 0.00571,
+     "sr0": 0.10024,
+     "n_trials": 31,
+     "T_days": 890
+    },
+    "at_0.4pct": {
+     "trades": 220,
+     "win_rate_pct": 37.27,
+     "tp_hit_pct": 34.09,
+     "profit_factor": 0.973,
+     "gross_edge_pct": 0.599,
+     "net_edge_pct": 0.197,
+     "net_pnl": -628.77,
+     "final_equity": 9371.23,
+     "max_dd_pct": -45.34,
+     "sharpe_daily_ann": 0.045,
+     "period": [
+      "2024-07-01",
+      "2026-12-09"
+     ],
+     "candidates": 3131,
+     "taken_signals": 1290,
+     "days": 891,
+     "cost_per_side": 0.002
+    },
+    "without_top3": {
+     "excluded": [
+      "PENGU",
+      "PEPE",
+      "XRP"
+     ],
+     "trades": 207,
+     "win_rate_pct": 35.27,
+     "tp_hit_pct": 30.92,
+     "profit_factor": 0.839,
+     "gross_edge_pct": -0.256,
+     "net_edge_pct": -0.555,
+     "net_pnl": -2967.12,
+     "final_equity": 7032.88,
+     "max_dd_pct": -52.22,
+     "sharpe_daily_ann": -0.374,
+     "period": [
+      "2024-07-01",
+      "2026-12-09"
+     ],
+     "candidates": 2866,
+     "taken_signals": 1185,
+     "days": 891,
+     "cost_per_side": 0.0015
+    },
+    "unseen_symbols_only": {
+     "trades": 159,
+     "win_rate_pct": 32.7,
+     "tp_hit_pct": 29.56,
+     "profit_factor": 0.836,
+     "gross_edge_pct": -0.268,
+     "net_edge_pct": -0.567,
+     "net_pnl": -2718.17,
+     "final_equity": 7281.83,
+     "max_dd_pct": -37.93,
+     "sharpe_daily_ann": -0.376,
+     "period": [
+      "2024-07-01",
+      "2026-12-09"
+     ],
+     "candidates": 1796,
+     "taken_signals": 767,
+     "days": 891,
+     "cost_per_side": 0.0015
+    }
+   },
+   "base_rate_real_dev": 0.3122,
+   "base_rate_zero_drift": {
+    "atr_pct": 0.029953657724470797,
+    "tp_pct": 13.48,
+    "sl_pct": 6.74,
+    "horizon_bars": 60,
+    "base_rate_tp_first": 0.339,
+    "sl_first": 0.611,
+    "timeout": 0.05,
+    "mean_gross_ret_pct": 0.629,
+    "required_p_0.9pct": 0.378
+   },
+   "acceptance": {
+    "dev": {
+     "gross_edge": true,
+     "profit_factor": false,
+     "max_drawdown": false,
+     "net_pnl": true,
+     "trades": true,
+     "dsr": false,
+     "cost_0.4": false,
+     "without_top3": false
+    },
+    "confirm": {
+     "gross_edge": false,
+     "profit_factor": false,
+     "max_drawdown": false,
+     "net_pnl": false,
+     "trades": true,
+     "dsr": false,
+     "cost_0.4": false,
+     "without_top3": false,
+     "unseen_symbols": false
+    },
+    "all": false
+   }
+  }
+ },
+ "model_value_add_dev": {
+  "sharpe_daily_ann": 1.27,
+  "net_pnl": 28935.95,
+  "profit_factor": 0.5000000000000001,
+  "trades": -461
+ },
+ "n_trials_total": 31,
+ "deploy": "NONE"
+}
