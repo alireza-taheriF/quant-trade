@@ -90,8 +90,12 @@ def test_exclude_and_only_filters():
 
 
 def test_runner_refuses_draft(tmp_path):
-    from alpha4.run_trials_4 import main
-    assert main(["--store", str(tmp_path), "--registry", str(tmp_path / "t.jsonl")]) == 2
+    import json
+    from alpha4.run_trials_4 import PREREG, main
+    d = json.loads(PREREG.read_text())
+    d["status"] = "DRAFT_TEST"
+    (tmp_path / "pre.json").write_text(json.dumps(d))
+    assert main(["--store", str(tmp_path), "--registry", str(tmp_path / "t.jsonl"), "--prereg", str(tmp_path / "pre.json")]) == 2
     assert not (tmp_path / "t.jsonl").exists()
 
 
