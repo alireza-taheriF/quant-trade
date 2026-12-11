@@ -57,6 +57,18 @@ def to_ccxt(base: str) -> str:
     return f"{base}/USDT"
 
 
+# آدرس داده عمومی Binance: data-api.binance.vision فقط داده بازار است و از IPهای آمریکا (GitHub Actions)
+# خطای 451 نمی‌دهد؛ همان کندل‌ها و تیکرهای api.binance.com. فقط بازار اسپات بارگذاری می‌شود (بدون fapi/dapi).
+BINANCE_PUBLIC_API = os.environ.get("BINANCE_PUBLIC_API", "https://data-api.binance.vision/api/v3")
+
+
+def make_client():
+    import ccxt
+
+    return ccxt.binance({"enableRateLimit": True, "urls": {"api": {"public": BINANCE_PUBLIC_API}},
+                         "options": {"defaultType": "spot", "fetchMarkets": {"types": ["spot"]}}})
+
+
 # ───────────── داده ─────────────
 
 def refresh_store(store: OhlcvStore, symbols: list[str], client, now_ms: int, since: str = "2020-01-01") -> dict:
@@ -228,15 +240,30 @@ def fetch_prices(client, symbols: list[str]) -> dict[str, float]:
     return out
 
 
-def run_day(conn, store_root: str, day: pd.Timestamp, *, refresh: bool, prices: dict[str, float] | None, client=None,
-            spec_path: Path = SPEC, final_attempt: bool = False) -> dict:
+def run_day(conn, store_root: str | None, day: pd.Timestamp, *, refresh: bool, prices: dict[str, float] | None, client=None,
+            spec_path: Path = SPEC, final_attempt: bool = False, fetch_days: int | None = None) -> dict:
+    """store_root=None با fetch_days: بدون مخزن ماندگار، فقط fetch_days روز آخر مستقیم از API در پوشه موقت
+    (برای GitHub Actions). هم‌ارزی تصمیم با کل تاریخچه برای ۲۲۰ و ۴۰۰ روز روی همه ۸۹۱ روز CONFIRM
+    بررسی شد (alpha4.window_check)."""
     spec, sha, cfg = load_spec(spec_path)
     syms = spec["strategy"]["symbols_frozen"]
+    start = spec["strategy"]["universe"]["history_start"]
+    tmp = None
+    if store_root is None:
+        import tempfile
+
+        tmp = tempfile.TemporaryDirectory()
+        store_root = tmp.name
+        refresh = True
+        start = str((day - pd.Timedelta(days=fetch_days or 400)).date())
     store = OhlcvStore(store_root, "binance")
     if refresh:
         now_ms = int(day.value // 1_000_000)        # فقط کندل‌هایی که تا ۰۰:۰۰ روز D بسته شده‌اند
-        refresh_store(store, syms, client, now_ms)
-    m = load_daily(store, syms, spec["strategy"]["universe"]["history_start"], day, spec["strategy"]["universe"])
+        r = refresh_store(store, syms, client, now_ms, since=start)
+        errs = {k: v for k, v in r.items() if isinstance(v, str)}
+        if errs:
+            log(f"refresh errors ({len(errs)}): {dict(list(errs.items())[:5])}")
+    m = load_daily(store, syms, start, day, spec["strategy"]["universe"])
     ok, why = data_complete(m, day)
     if not ok:
         if final_attempt:
@@ -245,7 +272,18 @@ def run_day(conn, store_root: str, day: pd.Timestamp, *, refresh: bool, prices: 
     if prices is None:
         prices = fetch_prices(client, syms)
     res = decide_for_bots(conn, m, cfg, spec, sha, day, prices, spec["strategy"]["regime_confirm_days"])
-    return {"day": str(day.date()), "status": "OK", "data": why, "sha": sha[:12], "bots": res}
+    if tmp is not None:
+        tmp.cleanup()
+    return {"day": str(day.date()), "status": "OK", "data": why, "sha": sha[:12], "prices": len(prices), "bots": res}
+
+
+def all_done(conn, day: pd.Timestamp) -> bool:
+    """همه ربات‌های فعال VT20 تصمیم امروز را دارند؟ (پیش‌بررسی ارزان برای اجرای ساعتی)"""
+    with conn.cursor() as cur:
+        cur.execute("""SELECT COUNT(*) FROM copy_subscriptions s WHERE s.source_type='AUTO_BOT' AND s.strategy_key=%s AND s.status='ACTIVE'
+                         AND NOT EXISTS (SELECT 1 FROM rotation_decisions d WHERE d.subscription_id=s.id AND d.day_utc=%s)""",
+                    (STRATEGY_KEY, day.date()))
+        return cur.fetchone()[0] == 0
 
 
 def dry_run(a) -> int:
@@ -253,17 +291,19 @@ def dry_run(a) -> int:
     spec, sha, cfg = load_spec(Path(a.spec))
     syms = spec["strategy"]["symbols_frozen"]
     day = pd.Timestamp(a.day, tz="UTC") if a.day else pd.Timestamp.now(tz="UTC").normalize()
-    store = OhlcvStore(a.store, "binance")
-    client = None
-    if not a.no_refresh or not a.prices_json:
-        import ccxt
+    import tempfile
 
-        client = ccxt.binance({"enableRateLimit": True, "options": {"defaultType": "spot"}})
-    if not a.no_refresh:
-        r = refresh_store(store, syms, client, int(day.value // 1_000_000))
+    tmp = None
+    if a.store is None:
+        tmp = tempfile.TemporaryDirectory()
+    store = OhlcvStore(a.store or tmp.name, "binance")
+    start = spec["strategy"]["universe"]["history_start"] if a.store else str((day - pd.Timedelta(days=a.fetch_days)).date())
+    client = make_client() if (not a.no_refresh or not a.prices_json) else None
+    if not a.no_refresh or a.store is None:
+        r = refresh_store(store, syms, client, int(day.value // 1_000_000), since=start)
         errs = {k: v for k, v in r.items() if isinstance(v, str)}
         log(f"refresh: {sum(v for v in r.values() if isinstance(v, int))} new candles, errors: {errs or 'none'}")
-    m = load_daily(store, syms, spec["strategy"]["universe"]["history_start"], day, spec["strategy"]["universe"])
+    m = load_daily(store, syms, start, day, spec["strategy"]["universe"])
     ok, why = data_complete(m, day)
     log(f"data complete={ok}: {why}")
     prices = json.loads(Path(a.prices_json).read_text()) if a.prices_json else fetch_prices(client, syms)
@@ -281,7 +321,10 @@ def dry_run(a) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--store", required=True)
+    ap.add_argument("--store", help="مخزن Parquet ماندگار؛ بدون آن با --fetch-days هر بار مستقیم از API")
+    ap.add_argument("--fetch-days", type=int, default=400)
+    ap.add_argument("--skip-if-done", action="store_true", help="اگر همه ربات‌ها تصمیم امروز را دارند، بی‌درنگ خارج شو")
+    ap.add_argument("--final-attempt", action="store_true", help="اگر داده ناقص است تصمیم SKIPPED ثبت کن (آخرین تلاش روز)")
     ap.add_argument("--once", action="store_true")
     ap.add_argument("--daemon", action="store_true")
     ap.add_argument("--day", help="YYYY-MM-DD (پیش‌فرض: امروز UTC)")
@@ -295,18 +338,20 @@ def main(argv=None) -> int:
     import psycopg
 
     conn = psycopg.connect(os.environ["DATABASE_URL"], autocommit=True)
-    client = None
-    if not a.no_refresh or not a.prices_json:
-        import ccxt
-
-        client = ccxt.binance({"enableRateLimit": True, "options": {"defaultType": "spot"}})
-    prices = json.loads(Path(a.prices_json).read_text()) if a.prices_json else None
     if a.once or a.day:
         day = pd.Timestamp(a.day, tz="UTC") if a.day else pd.Timestamp.now(tz="UTC").normalize()
-        r = run_day(conn, a.store, day, refresh=not a.no_refresh, prices=prices, client=client, spec_path=Path(a.spec))
+        if a.skip_if_done and all_done(conn, day):
+            log(f"{day.date()}: all VT20 bots already have today's decision")
+            return 0
+    client = make_client() if (not a.no_refresh or not a.prices_json) else None
+    prices = json.loads(Path(a.prices_json).read_text()) if a.prices_json else None
+    if a.once or a.day:
+        r = run_day(conn, a.store, day, refresh=not a.no_refresh, prices=prices, client=client, spec_path=Path(a.spec),
+                    final_attempt=a.final_attempt, fetch_days=a.fetch_days)
         log(json.dumps(r, ensure_ascii=False, default=str))
         return 0 if r["status"] == "OK" else 3
     if a.daemon:
+        client = client or make_client()
         log("VT20 daily job started")
         done_day = None
         while True:
@@ -315,7 +360,8 @@ def main(argv=None) -> int:
             if done_day != day and now >= day + pd.Timedelta(minutes=10):
                 final = now >= day + pd.Timedelta(hours=6)
                 try:
-                    r = run_day(conn, a.store, day, refresh=True, prices=None, client=client, spec_path=Path(a.spec), final_attempt=final)
+                    r = run_day(conn, a.store, day, refresh=True, prices=None, client=client, spec_path=Path(a.spec), final_attempt=final,
+                                fetch_days=a.fetch_days)
                     log(json.dumps(r, ensure_ascii=False, default=str))
                     if r["status"] == "OK" or final:
                         done_day = day

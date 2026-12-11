@@ -1,0 +1,72 @@
+# VT20 Paper Trading — تصمیم روزانه + اجرای سفارش‌ها (بدون سرور، بدون هزینه)
+# ۰۰:۱۰ UTC (۰۳:۴۰ تهران): کندل روزانه بسته‌شده از data-api.binance.vision → alpha4.live → یک تیک worker.
+# اگر GitHub اجرای زمان‌بندی‌شده را دیر کند یا جا بیندازد، vt20-monitor ساعتی تصمیم جاافتاده را می‌سازد.
+name: vt20-daily
+
+on:
+  schedule:
+    - cron: "10 0 * * *"
+  workflow_dispatch: {}
+
+# یک اجرا در هر لحظه (daily و monitor هم‌گروه‌اند): حساب Paper هرگز هم‌زمان از دو جا نوشته نمی‌شود
+concurrency:
+  group: vt20-paper
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  decide-and-execute:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      BINANCE_PUBLIC_API: https://data-api.binance.vision/api/v3
+      PAPER_PRICE_EXCHANGE: binance
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: services/backtest/requirements-live.txt
+      - run: pip install -r services/backtest/requirements-live.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: services/execution-engine/package-lock.json
+      - run: npm ci
+        working-directory: services/execution-engine
+
+      - name: Daily decision (alpha4.live, last 400 days fetched from the API)
+        working-directory: services/backtest
+        run: |
+          set +e
+          python -m alpha4.live --once --skip-if-done --fetch-days 400
+          code=$?
+          if [ "$code" = "3" ]; then
+            echo "::warning::daily candles not complete yet; vt20-monitor will retry every hour (SKIPPED after 06:00 UTC)"
+          elif [ "$code" != "0" ]; then
+            exit "$code"
+          fi
+
+      - name: Execute orders (one worker tick on PaperExchange)
+        working-directory: services/execution-engine
+        run: npx tsx src/worker.ts --once
+
+      - name: Paper audit (90-day criteria)
+        if: always()
+        continue-on-error: true
+        working-directory: services/backtest
+        run: python -m alpha4.paper_audit --out-dir ${{ runner.temp }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: paper-audit-${{ github.run_id }}
+          path: ${{ runner.temp }}/paper_audit_*.json
+          if-no-files-found: ignore
+          retention-days: 90

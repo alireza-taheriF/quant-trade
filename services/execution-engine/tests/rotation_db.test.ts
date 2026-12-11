@@ -247,3 +247,25 @@ describe("live venue + rotation", () => {
     expect(polled).toBe(0);
   });
 });
+
+describe("free deployment helpers", () => {
+  it("binance public client uses data-api.binance.vision and spot-only markets", async () => {
+    const { publicClientConfig } = await import("../src/worker");
+    const c = publicClientConfig("binance", "SPOT") as any;
+    expect(c.urls.api.public).toBe("https://data-api.binance.vision/api/v3");
+    expect(c.options.fetchMarkets.types).toEqual(["spot"]);
+    const ccxt = (await import("ccxt")).default as any;
+    const ex = new ccxt.binance(c);
+    expect(ex.urls.api.public).toBe("https://data-api.binance.vision/api/v3");
+    expect((publicClientConfig("bingx", "SPOT") as any).urls).toBeUndefined();
+  });
+  it("telegram falls back to TELEGRAM_CHAT_ID when the user has no linked chat", async () => {
+    const { telegramNotifier } = await import("../src/worker");
+    const calls: any[] = [];
+    const fake = (async (_u: string, init: any) => (calls.push(JSON.parse(init.body)), { ok: true })) as unknown as typeof fetch;
+    const ok = await telegramNotifier(async () => ({ rows: [] }), "T", fake, "777")("u", "x");
+    expect(ok).toBe(true);
+    expect(calls[0].chat_id).toBe("777");
+    expect(await telegramNotifier(async () => ({ rows: [] }), "T", fake, undefined)("u", "x")).toBe(false);
+  });
+});

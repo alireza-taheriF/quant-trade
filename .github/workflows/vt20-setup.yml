@@ -1,0 +1,82 @@
+# راه‌اندازی یک‌باره (دستی از تب Actions): مایگریشن دیتابیس، پیش‌آزمون داده Binance، آزمون تلگرام، ساخت ربات.
+name: vt20-setup
+
+on:
+  workflow_dispatch:
+    inputs:
+      migrate:
+        description: "Run database migrations (schema → phase6; safe to re-run only for phase2/phase6 — schema.sql is for an EMPTY database)"
+        type: choice
+        options: ["no", "empty-database", "phase2+phase6-only"]
+        default: "no"
+      dry_run:
+        description: "Binance data pre-flight (no DB writes)"
+        type: boolean
+        default: true
+      telegram_test:
+        description: "Send the 9 sample VT20 messages to TELEGRAM_CHAT_ID"
+        type: boolean
+        default: true
+      operator_email:
+        description: "Create the VT20 PAPER bot for this email (creates an operator user if missing). Empty = skip"
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      BINANCE_PUBLIC_API: https://data-api.binance.vision/api/v3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Migrations (empty database)
+        if: inputs.migrate == 'empty-database'
+        working-directory: database
+        run: |
+          for f in schema settlement auth watchlist phase2 phase6; do
+            echo "== $f.sql"; psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f.sql"
+          done
+      - name: Migrations (phase2 + phase6 only, idempotent)
+        if: inputs.migrate == 'phase2+phase6-only'
+        working-directory: database
+        run: |
+          for f in phase2 phase6; do echo "== $f.sql"; psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f.sql"; done
+
+      - uses: actions/setup-python@v5
+        if: inputs.dry_run
+        with:
+          python-version: "3.13"
+      - name: Binance data pre-flight (data-api.binance.vision)
+        if: inputs.dry_run
+        working-directory: services/backtest
+        run: |
+          pip install -r requirements-live.txt
+          python -m alpha4.live --dry-run --fetch-days 400
+
+      - uses: actions/setup-node@v4
+        if: inputs.telegram_test || inputs.operator_email != ''
+        with:
+          node-version: "22"
+      - run: npm ci
+        if: inputs.telegram_test || inputs.operator_email != ''
+        working-directory: services/execution-engine
+      - name: Telegram test (real token)
+        if: inputs.telegram_test
+        working-directory: services/execution-engine
+        run: npx tsx scripts/telegram_test.ts --chat-id "$TELEGRAM_CHAT_ID"
+      - name: Create VT20 PAPER bot
+        if: inputs.operator_email != ''
+        working-directory: services/execution-engine
+        env:
+          OPERATOR_EMAIL: ${{ inputs.operator_email }}
+        run: |
+          npx tsx scripts/vt20.ts create --email "$OPERATOR_EMAIL" --budget 1000 --create-user
+          npx tsx scripts/vt20.ts status

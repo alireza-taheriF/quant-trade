@@ -1,84 +1,73 @@
-# راه‌اندازی Paper Trading زنده VT20 — دستورالعمل اجرا
+# راه‌اندازی Paper Trading زنده VT20 — بدون هزینه (Neon + GitHub Actions + Vercel)
 
-پیش‌ثبت قفل‌شده: `services/backtest/alpha4/paper_vt20.json` (هش در `docs/phase6-report.md`). هر تصمیم روزانه هش همین فایل را در `rotation_decisions.strategy_sha256` ثبت می‌کند؛ اگر فایل عوض شود، ممیزی آن را «تغییر پیش‌ثبت» علامت می‌زند.
+پیش‌ثبت قفل‌شده: `services/backtest/alpha4/paper_vt20.json` (هش در `docs/phase6-report.md`). هر تصمیم روزانه هش همین فایل را ثبت می‌کند؛ اگر فایل عوض شود، ممیزی آن را «تغییر پیش‌ثبت» علامت می‌زند.
 
-دو سرویس لازم است:
+```
+GitHub Actions ──▶ vt20-daily   (۰۰:۱۰ UTC)  داده ۴۰۰ روز از data-api.binance.vision → تصمیم → یک تیک اجرا → ممیزی
+               └─▶ vt20-monitor (هر ساعت :۳۷)  یک تیک: Kill Switch، تطبیق حسابداری، Equity، گزارش هفتگی، تصمیم جاافتاده
+Neon Postgres  ◀── همه وضعیت: دفتر، حساب Paper، تصمیم‌ها، وضعیت استراتژی
+Vercel         ──▶ وب (apps/web) روی همان دیتابیس
+Telegram       ◀── پیام‌ها
+```
+هیچ فایل Parquet نگه داشته نمی‌شود؛ هر اجرا داده لازم را مستقیم از API می‌گیرد.
 
-| سرویس | کار | زمان |
+## ۱. دیتابیس رایگان Neon
+1. در neon.tech ثبت‌نام → **New Project** (Postgres 16، منطقه US East — نزدیک GitHub Actions).
+2. از **Connection Details** دو رشته را بردارید:
+   - **Pooled** (میزبان با `-pooler`) برای Vercel.
+   - **Direct** (بدون `-pooler`) برای GitHub Actions.
+   هر دو باید `?sslmode=require` داشته باشند.
+
+## ۲. Secrets در GitHub
+مخزن → **Settings → Secrets and variables → Actions → New repository secret**:
+
+| نام | مقدار |
+|---|---|
+| `DATABASE_URL` | رشته Direct نئون |
+| `TELEGRAM_BOT_TOKEN` | توکن ربات از @BotFather |
+| `TELEGRAM_CHAT_ID` | شناسه چت شما (به ربات /start بفرستید، بعد `https://api.telegram.org/bot<TOKEN>/getUpdates` → `chat.id`) |
+
+workflowهای زمان‌بندی‌شده فقط روی شاخه پیش‌فرض مخزن اجرا می‌شوند: شاخه `claude/phase2-risk-infra` را merge کنید یا موقتاً شاخه پیش‌فرض کنید.
+
+## ۳. مایگریشن، پیش‌آزمون، تلگرام، ساخت ربات (همه از تب Actions)
+**Actions → vt20-setup → Run workflow**:
+- `migrate`: برای دیتابیس خالی نئون `empty-database`.
+- `dry_run`: روشن. باید `data complete=True` و رژیم و سبد هدف امروز را نشان دهد. خطای 451/403 یعنی داده در دسترس نیست.
+- `telegram_test`: روشن. ۹ پیام نمونه به چت شما می‌آید.
+- `operator_email`: ایمیل شما. ربات PAPER با بودجه ۱٬۰۰۰ دلار ساخته می‌شود.
+
+## ۴. روشن کردن
+workflowهای `vt20-daily` و `vt20-monitor` با رسیدن به شاخه پیش‌فرض خودکار فعال‌اند. برای شروع فوری: **Actions → vt20-monitor → Run workflow** (پیام «🚀 شروع Paper Trading» و، اگر تصمیم امروز نیست، ساخت و اجرای آن).
+
+## ۵. وب روی Vercel
+1. vercel.com → **Add New → Project** → همین مخزن.
+2. **Root Directory**: `apps/web` (Framework: Next.js؛ Build: `npm run build`).
+3. **Environment Variables**:
+
+| نام | لازم | مقدار |
 |---|---|---|
-| `alpha4.live --daemon` (پایتون) | کندل روزانه بسته‌شده Binance → تصمیم VT20 → `rotation_orders` | هر روز بعد از ۰۰:۱۰ UTC (۰۳:۴۰ تهران)، با تلاش دوباره تا ۰۶:۰۰ UTC |
-| `worker.ts` (Node) | runner مشترک: اجرای سفارش‌ها روی PaperExchange، دفتر، Kill Switch هر دقیقه، تلگرام | دائمی، هر ۶۰ ثانیه |
+| `DATABASE_URL` | بله | رشته **Pooled** نئون |
+| `MASTER_KEY_HEX` | بله | ۶۴ رقم hex تصادفی (`openssl rand -hex 32`) — رمزنگاری کلیدهای API کاربران؛ بعد از اولین کلید ذخیره‌شده عوض نشود |
+| `NEXT_PUBLIC_TELEGRAM_BOT` | توصیه | نام کاربری ربات تلگرام (بدون @) |
+| `BINANCE_PUBLIC_API` | اختیاری | پیش‌فرض `https://data-api.binance.vision/api/v3` |
+| `DATA_EXCHANGES` | اختیاری | پیش‌فرض `binance,bingx` |
+| `COINGECKO_API_KEY` | اختیاری | برای `/api/market` |
+| `PAPER_INITIAL_USDT` | اختیاری | نمایش موجودی Paper ربات‌های غیر VT20 (پیش‌فرض ۱۰٬۰۰۰) |
+| `PRO_PRICE_USDT` | اختیاری | قیمت اشتراک (پیش‌فرض ۲۹) |
 
-## پیش‌نیازها
-- سرور با دسترسی به `api.binance.com` (داده عمومی و قیمت Paper). از بعضی کشورها این API مسدود است؛ گام ۴ همین را می‌آزماید.
-- PostgreSQL پروژه (همان `docker compose up -d`)، Node 22، Python 3.13.
+`INSECURE_COOKIES` را روی Vercel تنظیم نکنید.
 
-## ۱. کد و وابستگی‌ها
-```bash
-cd /opt && git clone -b claude/phase2-risk-infra git@github.com:alireza-taheriF/quant-trade.git && cd quant-trade
-python3.13 -m venv .venv && .venv/bin/pip install -r services/backtest/requirements-live.txt
-cd services/execution-engine && npm ci && cd ../..
-```
+## پایش
+- تلگرام: تصمیم و Rebalance، حد ضرر متحرک، تغییر رژیم، گزارش هفتگی دوشنبه، Kill Switch، هشدار نبود تصمیم.
+- هر اجرای `vt20-daily` فایل `paper-audit-*.json` (همه معیارهای ۹۰ روزه، PASS/FAIL/PENDING) را به‌عنوان Artifact نگه می‌دارد.
+- توقف دستی (محلی، با همان `DATABASE_URL`): `cd services/execution-engine && npx tsx scripts/vt20.ts stop --bot <id>`.
 
-## ۲. دیتابیس (یک بار؛ هر دو فایل امن برای اجرای دوباره‌اند)
-```bash
-export DATABASE_URL=postgresql://quant_user:...@localhost:5432/quant_saas
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/phase2.sql   # اگر قبلاً اعمال نشده
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f database/phase6.sql
-```
+## محدودیت‌های اجرای رایگان
+- **پایش ساعتی:** Kill Switch و Equity هر ساعت بررسی می‌شوند، نه هر دقیقه؛ افت بین دو پایش می‌تواند از ۱۰٪ بیشتر شود (در پیش‌ثبت ثبت شده).
+- **تأخیر GitHub:** اجرای زمان‌بندی‌شده ممکن است دیر یا گاهی حذف شود؛ پایش ساعتی تصمیم جاافتاده را می‌سازد و بعد از ۰۲:۰۰ UTC هشدار می‌دهد. سفارش دیروز هرگز با تأخیر اجرا نمی‌شود.
+- **۶۰ روز بی‌فعالیت:** در مخزن عمومی، GitHub زمان‌بندی‌ها را بعد از ۶۰ روز بدون فعالیت مخزن خاموش می‌کند (آزمون ۹۰ روزه است). هر کامیت/پوش شمارنده را صفر می‌کند؛ یا بعد از خاموش شدن از تب Actions دوباره Enable کنید.
+- **دقیقه‌های رایگان:** مخزن خصوصی ۲٬۰۰۰ دقیقه در ماه دارد؛ برآورد مصرف ~۸۰۰–۱٬۰۰۰ دقیقه (پایش ~۱ دقیقه × ۷۲۰ + روزانه ~۳ دقیقه × ۳۰). مخزن عمومی محدودیتی ندارد.
+- **Neon رایگان:** دیتابیس بعد از چند دقیقه بیکاری خاموش می‌شود و با اولین اتصال (چند ثانیه) روشن؛ مشکلی برای اجرای ساعتی نیست.
 
-## ۳. داده تاریخی برای کار زنده
-سه زیپ داده بایننس تیم (همان ورودی فاز ۳B) را در `data/ohlcv-live` باز کنید (ساختار `binance/1d/*.parquet` حفظ شود):
-```bash
-mkdir -p data/ohlcv-live && for z in binance-ohlcv-1d.zip binance-ohlcv-4h-part1.zip binance-ohlcv-4h-part2.zip; do unzip -o "$z" -d data/ohlcv-live; done
-```
-BTC، ETH، BNB و SOL در زیپ‌ها نیستند؛ اولین اجرای گام ۴ آن‌ها را از ۲۰۲۰-۰۱-۰۱ از Binance دانلود می‌کند (همان قرارداد `quote_volume = close × volume`)، و هر روز فقط کندل‌های تازه اضافه می‌شوند.
-
-## ۴. پیش‌آزمون (بدون DB، بدون معامله)
-```bash
-cd services/backtest
-../../.venv/bin/python -m alpha4.live --store ../../data/ohlcv-live --dry-run
-```
-باید `data complete=True`، قیمت برای اکثر نمادها، و وضعیت رژیم و سبد هدف امروز را چاپ کند. خطای 451/403 یعنی Binance از این سرور در دسترس نیست.
-
-## ۵. تلگرام (آزمون واقعی با توکن شما)
-```bash
-cd services/execution-engine
-export TELEGRAM_BOT_TOKEN=...
-npx tsx scripts/telegram_test.ts --find-chat          # اول در تلگرام به ربات /start بفرستید
-npx tsx scripts/telegram_test.ts --chat-id <CHAT_ID>  # ۹ پیام نمونه: شروع، رژیم روشن، Rebalance، حد ضرر متحرک، رژیم خاموش، گزارش هفتگی، Kill Switch، توقف
-```
-
-## ۶. ساخت ربات Paper و اتصال تلگرام
-کاربر باید در وب ثبت‌نام کرده باشد.
-```bash
-npx tsx scripts/vt20.ts create --email <ایمیل شما> --budget 1000
-npx tsx scripts/vt20.ts link-telegram --email <ایمیل شما> --chat-id <CHAT_ID>   # پیام آزمون اتصال می‌فرستد
-```
-
-## ۷. روشن کردن
-```bash
-sudo mkdir -p /etc/quant && sudo cp deploy/vt20/vt20.env.example /etc/quant/vt20.env && sudo nano /etc/quant/vt20.env
-sudo cp deploy/vt20/quant-worker.service deploy/vt20/vt20-daily.service /etc/systemd/system/
-sudo systemctl daemon-reload && sudo systemctl enable --now quant-worker vt20-daily
-journalctl -u quant-worker -u vt20-daily -f
-```
-(مسیرهای `/opt/quant-trade` و کاربر `quant` را در فایل‌های unit مطابق سرور خود تنظیم کنید.)
-بدون systemd: در دو ترمینال/tmux با همان متغیرها `npx tsx src/worker.ts` (در execution-engine) و `python -m alpha4.live --store ../../data/ohlcv-live --daemon` (در backtest).
-
-انتظار: پیام «🚀 شروع Paper Trading» در اولین دقیقه؛ اولین تصمیم بعد از ۰۰:۱۰ UTC بعدی؛ گزارش هفتگی دوشنبه‌ها.
-
-## ۸. پایش و ممیزی
-```bash
-npx tsx scripts/vt20.ts status
-cd ../backtest && ../../.venv/bin/python -m alpha4.paper_audit --store ../../data/ohlcv-live   # هفتگی
-```
-`paper_audit` همه معیارهای قفل‌شده را PASS / FAIL / PENDING می‌دهد (روز ۹۰ به بعد حکم نهایی).
-
-## ۹. توقف
-- خودکار: Kill Switch (۱۰٪ از اوج) یا عدم تطابق حسابداری → ربات `PAUSED_RISK` + پیام تلگرام (= رد فوری آزمون).
-- دستی: `npx tsx scripts/vt20.ts stop --bot <id> --reason "..."`
-
-## هشدارها
-- `alpha4.live` و ربات‌ها را فقط یک نسخه اجرا کنید؛ تکرار تصمیم را کلید اصلی جدول جلوگیری می‌کند ولی دو worker هم‌زمان توصیه نمی‌شود.
-- اگر تصمیم امروز تا ۰۲:۰۰ UTC ثبت نشود، runner هشدار تلگرام می‌دهد؛ سفارش‌های دیروز هرگز با تأخیر اجرا نمی‌شوند.
+## جایگزین: سرور همیشه‌روشن
+`deploy/vt20/*.service` با همان دستورها: `npx tsx src/worker.ts` (پایش دقیقه‌ای) و `python -m alpha4.live --daemon --fetch-days 400`. برای پول واقعی همین حالت لازم است (`docs/pre-live-checklist.md`).

@@ -1,9 +1,10 @@
 /**
  * عملیات ربات VT20 (Paper Trading):
  *
- *   npx tsx scripts/vt20.ts create --email you@example.com [--budget 1000]   # ساخت ربات PAPER (فعال)
+ *   npx tsx scripts/vt20.ts create --email you@example.com [--budget 1000] [--create-user]   # ساخت ربات PAPER (فعال)
  *   npx tsx scripts/vt20.ts link-telegram --email you@example.com --chat-id 123456789
  *   npx tsx scripts/vt20.ts status [--bot <id>]
+ *   npx tsx scripts/vt20.ts needs-decision                                     # yes/no (برای workflow ساعتی)
  *   npx tsx scripts/vt20.ts stop --bot <id> [--reason "..."]                 # توقف دستی + پیام تلگرام
  *
  * با DATABASE_URL و (برای پیام) TELEGRAM_BOT_TOKEN.
@@ -26,8 +27,12 @@ async function main() {
     const email = arg("email");
     if (!email) throw new Error("--email required");
     const r = await q(`SELECT id FROM users WHERE email = $1`, [email]);
-    if (!r.rows[0]) throw new Error(`user ${email} not found (ابتدا در وب ثبت‌نام کنید)`);
-    return r.rows[0].id as string;
+    if (r.rows[0]) return r.rows[0].id as string;
+    if (!process.argv.includes("--create-user")) throw new Error(`user ${email} not found (در وب ثبت‌نام کنید یا --create-user)`);
+    // کاربر اپراتور بدون رمز قابل ورود (فقط مالک ربات Paper)
+    const c2 = await q(`INSERT INTO users (email, password_hash, full_name) VALUES ($1, '!disabled', 'VT20 operator') RETURNING id`, [email]);
+    console.log(`operator user created: ${email}`);
+    return c2.rows[0].id as string;
   };
   try {
     if (cmd === "create") {
@@ -53,6 +58,13 @@ async function main() {
       );
       const ok = await notify(uid, "✅ اتصال تلگرام به ربات VT20 برقرار شد.");
       console.log(ok ? "linked; test message sent" : "linked, but sending failed (TELEGRAM_BOT_TOKEN?)");
+    } else if (cmd === "needs-decision") {
+      // برای workflow ساعتی: آیا ربات فعال VT20 بدون تصمیم امروز هست؟ (yes/no روی stdout)
+      const { rows } = await q(
+        `SELECT COUNT(*)::int AS n FROM copy_subscriptions s WHERE s.source_type='AUTO_BOT' AND s.strategy_key='VT20' AND s.status='ACTIVE'
+           AND NOT EXISTS (SELECT 1 FROM rotation_decisions d WHERE d.subscription_id=s.id AND d.day_utc=(NOW() AT TIME ZONE 'UTC')::date)`,
+      );
+      console.log(rows[0].n > 0 ? "yes" : "no");
     } else if (cmd === "status") {
       const bot = arg("bot");
       const { rows } = await q(

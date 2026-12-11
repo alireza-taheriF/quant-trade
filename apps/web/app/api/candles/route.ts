@@ -19,7 +19,17 @@ function client(id: string, marketType: string): Ex {
   if (!clients.has(key)) {
     const Ctor = (ccxt as unknown as Record<string, new (cfg: Record<string, unknown>) => Ex>)[id];
     if (!Ctor) throw new Error(`unknown exchange ${id}`);
-    clients.set(key, new Ctor({ enableRateLimit: true, timeout: 7000, options: { defaultType: marketType } }));
+    // Binance اسپات از data-api.binance.vision: سرورهای آمریکایی Vercel از api.binance.com خطای 451 می‌گیرند
+    const binanceSpot = id === "binance" && marketType === "spot";
+    clients.set(
+      key,
+      new Ctor({
+        enableRateLimit: true,
+        timeout: 7000,
+        options: binanceSpot ? { defaultType: "spot", fetchMarkets: { types: ["spot"] } } : { defaultType: marketType },
+        ...(binanceSpot ? { urls: { api: { public: process.env.BINANCE_PUBLIC_API ?? "https://data-api.binance.vision/api/v3" } } } : {}),
+      }),
+    );
   }
   return clients.get(key)!;
 }

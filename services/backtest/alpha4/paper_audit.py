@@ -1,6 +1,6 @@
 """ممیزی آزمون Paper Trading VT20 در برابر معیارهای قفل‌شده paper_vt20.json.
 
-    DATABASE_URL=... python -m alpha4.paper_audit --store data/ohlcv-live [--bot <id>]
+    DATABASE_URL=... python -m alpha4.paper_audit [--store data/ohlcv-live] [--bot <id>]
 
 خروجی: reports/paper_audit_<bot>.json و خلاصه فارسی؛ هر معیار PASS / FAIL / PENDING.
 واگرایی: شبیه‌ساز بک‌تست از روز شروع آزمون با کندل‌های واقعی همان دوره (سرمایه = بودجه) اجرا می‌شود و
@@ -87,9 +87,19 @@ def audit(conn, store_root: str, bot: str | None = None) -> dict:
     # واگرایی شبیه‌ساز / runner
     div = None
     if d0 and len(eq) > 7:
-        store = OhlcvStore(store_root, "binance")
         last = pd.Timestamp(d1, tz="UTC") + pd.Timedelta(days=1)
-        m = live.load_daily(store, spec["strategy"]["symbols_frozen"], spec["strategy"]["universe"]["history_start"], last, spec["strategy"]["universe"])
+        start = spec["strategy"]["universe"]["history_start"]
+        tmp = None
+        if store_root is None:                     # بدون مخزن ماندگار (GitHub Actions): ۴۰۰ روز قبل از شروع آزمون تا امروز از API
+            import tempfile
+
+            tmp = tempfile.TemporaryDirectory()
+            store_root = tmp.name
+            start = str((pd.Timestamp(d0, tz="UTC") - pd.Timedelta(days=400)).date())
+            live.refresh_store(OhlcvStore(store_root, "binance"), spec["strategy"]["symbols_frozen"], live.make_client(),
+                               int(last.value // 1_000_000), since=start)
+        store = OhlcvStore(store_root, "binance")
+        m = live.load_daily(store, spec["strategy"]["symbols_frozen"], start, last, spec["strategy"]["universe"])
         p = build_panel(m, spec["strategy"]["regime_confirm_days"])
         sim = simulate(p, replace(cfg, initial=budget), str(d0), str(last.date()))["equity"].iloc[:-1]
         e = eq.assign(day=pd.to_datetime(eq["day"]).dt.tz_localize("UTC")).set_index("day")["last"].astype(float)
@@ -123,7 +133,7 @@ def audit(conn, store_root: str, bot: str | None = None) -> dict:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--store", required=True)
+    ap.add_argument("--store", help="بدون آن، داده لازم مستقیم از API گرفته می‌شود")
     ap.add_argument("--bot")
     ap.add_argument("--out-dir", default=str(Path(__file__).resolve().parents[1] / "reports"))
     a = ap.parse_args(argv)

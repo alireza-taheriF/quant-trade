@@ -6,7 +6,7 @@ Wants=network-online.target
 [Service]
 EnvironmentFile=/etc/quant/vt20.env
 WorkingDirectory=/opt/quant-trade/services/backtest
-ExecStart=/opt/quant-trade/.venv/bin/python -m alpha4.live --store /opt/quant-trade/data/ohlcv-live --daemon
+ExecStart=/opt/quant-trade/.venv/bin/python -m alpha4.live --daemon --fetch-days 400
 Restart=always
 RestartSec=30
 User=quant

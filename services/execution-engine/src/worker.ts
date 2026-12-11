@@ -136,11 +136,12 @@ export async function processPanicRequests(d: Deps): Promise<number> {
 }
 
 /** هشدار تلگرام به کاربر (اگر ربات تلگرامش وصل باشد). شکست ارسال، حلقه را متوقف نمی‌کند. */
-export function telegramNotifier(query: Query, token = process.env.TELEGRAM_BOT_TOKEN, fetchFn: typeof fetch = fetch) {
+export function telegramNotifier(query: Query, token = process.env.TELEGRAM_BOT_TOKEN, fetchFn: typeof fetch = fetch, fallbackChat = process.env.TELEGRAM_CHAT_ID || undefined) {
   return async (userId: string, text: string): Promise<boolean> => {
     if (!token) return false;
     const { rows } = await query(`SELECT telegram_chat_id FROM telegram_links WHERE user_id = $1 AND is_active`, [userId]);
-    const chat = rows[0]?.telegram_chat_id;
+    // حالت اپراتور (Paper روی GitHub Actions): اگر کاربر چت متصل ندارد، TELEGRAM_CHAT_ID
+    const chat = rows[0]?.telegram_chat_id ?? fallbackChat;
     if (!chat) return false;
     try {
       const r = await fetchFn(`https://api.telegram.org/bot${token}/sendMessage`, {
@@ -157,6 +158,19 @@ export function telegramNotifier(query: Query, token = process.env.TELEGRAM_BOT_
 }
 
 /**
+ * پیکربندی کلاینت عمومی قیمت. Binance اسپات از data-api.binance.vision (فقط داده بازار، بدون 451 روی IP آمریکا
+ * مثل GitHub Actions) و فقط بازار اسپات بارگذاری می‌شود (بدون fapi/dapi که از آمریکا مسدود است).
+ */
+export function publicClientConfig(id: string, marketType: string): Record<string, unknown> {
+  const cfg: Record<string, unknown> = { enableRateLimit: true, options: { defaultType: marketType === "FUTURES" ? "swap" : "spot" } };
+  if (id === "binance" && marketType !== "FUTURES") {
+    cfg.urls = { api: { public: process.env.BINANCE_PUBLIC_API ?? "https://data-api.binance.vision/api/v3" } };
+    cfg.options = { defaultType: "spot", fetchMarkets: { types: ["spot"] } };
+  }
+  return cfg;
+}
+
+/**
  * Venue هر ربات: PAPER با PaperExchange و قیمت عمومی CCXT (بدون کلید)، LIVE با کلید رمزگشایی‌شده کاربر.
  * صرافی قیمت Paper با PAPER_PRICE_EXCHANGE (شناسه CCXT، پیش‌فرض binance) عوض می‌شود.
  */
@@ -167,7 +181,7 @@ export async function makeVenueFactory(query: Query, masterKeyHex: string) {
   const feedFor = (marketType: string) => {
     const id = process.env.PAPER_PRICE_EXCHANGE ?? "binance";
     const key = `${id}:${marketType}`;
-    publicClients[key] ??= new ccxt[id]({ enableRateLimit: true, options: { defaultType: marketType === "FUTURES" ? "swap" : "spot" } });
+    publicClients[key] ??= new ccxt[id](publicClientConfig(id, marketType));
     return async (symbol: string) => {
       const t = await publicClients[key].fetchTicker(symbol);
       return { bid: t.bid ?? undefined, ask: t.ask ?? undefined, last: t.last ?? undefined };
@@ -189,9 +203,38 @@ export async function makeVenueFactory(query: Query, masterKeyHex: string) {
   };
 }
 
+/** pg ماژول CommonJS است؛ در اجرای ESM (tsx) Client زیر default است. */
+async function pgClient(): Promise<typeof import("pg").Client> {
+  const m = (await import("pg")) as unknown as { Client?: typeof import("pg").Client; default?: { Client: typeof import("pg").Client } };
+  return (m.Client ?? m.default!.Client) as typeof import("pg").Client;
+}
+
+/**
+ * یک تیک کامل و خروج (برای cron، مثل GitHub Actions): صف توقف اضطراری، تأیید کلیدها و یک بار runOnce
+ * (Kill Switch، سقف روزانه، اجرای تصمیم VT20، Equity روزانه، گزارش هفتگی، تطبیق حسابداری).
+ * کد خروج ۱ اگر runner برای رباتی ERROR داد، تا اجرای workflow قرمز شود.
+ */
+export async function runOneShot(): Promise<number> {
+  const Client = await pgClient();
+  const pg = new Client({ connectionString: process.env.DATABASE_URL });
+  await pg.connect();
+  try {
+    const deps: Deps = { query: (s, p) => pg.query(s, p as unknown[]), masterKeyHex: process.env.MASTER_KEY_HEX ?? "" };
+    await processPanicRequests(deps);
+    await verifyPendingKeys(deps);
+    const { runOnce } = await import("./runner");
+    const res = await runOnce({ query: deps.query, venueFor: await makeVenueFactory(deps.query, deps.masterKeyHex), notify: telegramNotifier(deps.query) });
+    for (const r of res) console.log(JSON.stringify(r));
+    console.log(`one-shot tick: ${res.length} bot(s)`);
+    return res.some((r) => r.action === "ERROR") ? 1 : 0;
+  } finally {
+    await pg.end();
+  }
+}
+
 /** حلقه اصلی: LISTEN برای واکنش فوری + پیمایش هر ۵ ثانیه به‌عنوان پشتیبان. */
 export async function main(): Promise<void> {
-  const { Client } = await import("pg");
+  const Client = await pgClient();
   const masterKeyHex = process.env.MASTER_KEY_HEX ?? "";
   const pg = new Client({ connectionString: process.env.DATABASE_URL });
   await pg.connect();
@@ -235,5 +278,15 @@ export async function main(): Promise<void> {
 }
 
 if (process.argv[1]?.endsWith("worker.ts") || process.argv[1]?.endsWith("worker.js")) {
-  void main();
+  if (process.argv.includes("--once")) {
+    runOneShot().then(
+      (code) => process.exit(code),
+      (e) => {
+        console.error(e);
+        process.exit(1);
+      },
+    );
+  } else {
+    void main();
+  }
 }
