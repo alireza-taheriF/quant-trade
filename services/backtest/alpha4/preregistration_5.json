@@ -1,0 +1,49 @@
+{
+ "_doc": "پیش‌ثبت فاز ۵ — فقط لایه اندازه پوزیشن (Risk Scaling) روی سیگنال قفل‌شده فاز ۴. هش این فایل قبل از اجرا قفل می‌شود.",
+ "status": "approved",
+ "approved_at": "2026-12-11",
+ "approved_by": "معمار کوانت: طراحی ۳ پیکربندی و قانون تصمیم Paper Trading در پیام ۱۴۰۵/۰۹/۲۰؛ اجرا بعد از پاس شدن تست‌های واحد مجاز شد",
+ "base_signal": {
+  "source": "alpha4/preregistration_4.json (sha256 3c69e23127ff858b…)، آزمایش ۳۳",
+  "frozen": {"lookback": 14, "rebalance": 7, "top_k": 10, "weighting": "inverse_vol", "cap_mult": 2.0, "abs_momentum": true,
+             "trail_atr": 3.0, "atr_len": 14, "band": 0.02, "regime": "سه‌شرطی فاز ۳ با regime_confirm_days = 3"},
+  "_note": "هیچ‌کدام از این‌ها تغییر نمی‌کند. با تنظیمات پیش‌فرض، شبیه‌ساز نتایج آزمایش ۳۳ را دقیقاً بازتولید می‌کند (DEV +400,541.35$، CONFIRM +4,110.54$)."
+ },
+ "data": {"store": "همان ۱۰۱ نماد فاز ۴", "min_symbols_required": 50, "load_start": "2020-01-01",
+          "universe": {"top_n": 100, "min_volume_usd": 20000000, "min_history_days": 90},
+          "seen_symbols_phase3": ["ADA", "AVAX", "BNB", "BTC", "DOGE", "DOT", "ETH", "LINK", "SOL", "XRP"]},
+ "periods": {"dev": ["2021-01-01", "2024-07-01"], "dev_ex2021": ["2022-01-01", "2024-07-01"], "confirm": ["2024-07-01", "2026-12-09"]},
+ "sizing_rules": {
+  "when": "در هر Rebalance (هر ۷ روز و روز روشن شدن رژیم) بعد از ساختن وزن‌های سیگنال؛ بین دو Rebalance مقیاس دوباره حساب نمی‌شود (کارمزد کمتر). حد ضرر متحرک و خاموش شدن رژیم مثل فاز ۴ روزانه‌اند.",
+  "ex_ante_vol": "σ = √(wᵀ Σ w × 365)، Σ = کوواریانس بازده لگاریتمی روزانه ۲۰ روز تا بسته شدن D−1 (روز بدون داده = بازده صفر)",
+  "scale": "k = min(1, target_vol / σ)؛ فقط کاهش — هیچ‌وقت از وزن‌های سیگنال بالاتر نمی‌رود؛ سقف درگیری ۱۰۰٪؛ بقیه USDT",
+  "btc_core": "پیکربندی ۳: وقتی رژیم روشن است، وزن = ۰٫۵ × BTC + ۰٫۵ × وزن‌های چرخش (BTC تکراری جمع می‌شود)؛ بعد کل سبد با هدف نوسان مقیاس می‌گیرد. حد ضرر متحرک برای BTC هم مثل بقیه اعمال می‌شود."
+ },
+ "configs": [
+  {"id": "VT15", "target_vol": 0.15, "btc_core": 0.0},
+  {"id": "VT20", "target_vol": 0.20, "btc_core": 0.0},
+  {"id": "BTC50_VT20", "target_vol": 0.20, "btc_core": 0.5}
+ ],
+ "costs": {"primary": {"fee": 0.001, "slippage": 0.0005, "round_trip": 0.003},
+           "survivorship_sensitivity": {"fee": 0.001, "slippage": 0.001, "round_trip": 0.004}},
+ "trial_budget": {"max_total": 50, "used_before_phase5": 40, "planned_phase5": 4,
+                  "_breakdown": "۳ پیکربندی در DEV + ۱ CONFIRM برای پیکربندی انتخاب‌شده؛ دفتر بعد از فاز ۵: ۴۴ از ۵۰"},
+ "selection_rule": "بین پیکربندی‌هایی که همه شرط‌های DEV را پاس کرده‌اند، بیشترین Sharpe تقویمی DEV (هزینه ۰٫۳٪). اگر هیچ‌کدام پاس نکرد: بیشترین Sharpe بین آن‌هایی که افت DEV ≤ ۲۰٪ دارند؛ اگر آن هم نبود: بیشترین Sharpe. تساوی (اختلاف < 0.01): هدف نوسان کمتر، سپس بدون btc_core.",
+ "paper_trading_gate": {
+  "_note": "قانون تصمیم معمار برای فاز ۵: همه شرط‌ها در DEV و CONFIRM جدا (مگر خلافش گفته شده). عبور = شروع Paper Trading زنده با سقف ۱٬۰۰۰ دلار مجازی؛ آزمون نهایی بدون سوگیری، ۳ ماه Paper Trading است.",
+  "max_drawdown_max": 0.20,
+  "at_0.4pct": {"net_pnl_positive": true, "net_profit_factor_min": 1.3},
+  "without_top3_symbols_net_pnl_positive": true,
+  "dev_ex2021_net_pnl_positive": true,
+  "cost_basis_for_robustness": "شرط‌های بدون ۳ نماد و بدون ۲۰۲۱ با هزینه اصلی ۰٫۳٪ (مثل فاز ۴)"
+ },
+ "reported_not_gating": {
+  "items": ["DSR روی کل تقویم با همه آزمایش‌های دفتر (۴۴)", "سود CONFIRM فقط روی نمادهای دیده‌نشده", "لبه ناخالص هر معامله و PF با ۰٫۳٪", "تعداد معامله", "BTC نگهداری و BTC در رژیم", "بازده سال‌به‌سال، گردش نسبت به میانگین سرمایه، کارمزد، میانگین درگیری"],
+  "_note": "به تصمیم معمار، DSR مانع Paper Trading نیست. شرط نمادهای دیده‌نشده (که در فاز ۴ دروازه بود) در قانون فاز ۵ نیامده و فقط گزارش می‌شود."
+ },
+ "known_limitations": [
+  "دوره CONFIRM دیگر کاملاً دیده‌نشده نیست: افت ۴۱٪ CONFIRM فاز ۴ انگیزه همین فاز بود. پس عبور از CONFIRM در فاز ۵ شاهد ضعیف‌تری از فاز ۴ است و آزمون واقعی Paper Trading زنده است.",
+  "مقیاس‌دهی فقط هفتگی است؛ سقوط درون هفته فقط با حد ضرر متحرک و خاموش شدن رژیم مهار می‌شود."
+ ],
+ "acceptance_for_paper_to_live_1000": "بدون تغییر از preregistration.json فاز ۳"
+}

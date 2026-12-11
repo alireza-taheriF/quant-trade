@@ -105,3 +105,41 @@ def test_regime_confirmation_hysteresis():
     out = confirm_regime(raw, 3)
     assert out.tolist() == [False] * 6 + [True] * 6 + [False] * 2   # روشن بعد از ۳ روز پیاپی، خاموش بعد از ۳ روز پیاپی
     assert confirm_regime(raw, 1).equals(raw)
+
+
+# ── فاز ۵: اندازه پوزیشن ──
+def test_vol_scale_math_and_reduce_only():
+    from alpha4.rotation import vol_scale
+    rng = np.random.default_rng(0)
+    lr = pd.DataFrame({"A": rng.normal(0, 0.04, 20), "B": rng.normal(0, 0.04, 20)})
+    w = pd.Series({"A": 0.5, "B": 0.5})
+    k, sig = vol_scale(w, lr, cfg(target_vol=0.15))
+    exp_sig = float(np.sqrt(w.to_numpy() @ (lr.cov().to_numpy() * 365) @ w.to_numpy()))
+    assert sig == pytest.approx(exp_sig) and k == pytest.approx(0.15 / exp_sig)
+    k2, _ = vol_scale(w * 0.3, lr * 0.01, cfg(target_vol=0.15))     # نوسان خیلی کم → اهرم نمی‌گیرد
+    assert k2 == 1.0
+    assert vol_scale(w, lr, cfg())[0] == 1.0                          # بدون هدف نوسان → بدون تغییر
+
+
+def test_btc_core_combination():
+    from alpha4.rotation import combine_core
+    w = pd.Series({"BTC": 0.2, "SOL": 0.8})
+    out = combine_core(w, cfg(btc_core=0.5))
+    assert out["BTC"] == pytest.approx(0.6) and out["SOL"] == pytest.approx(0.4) and out.sum() == pytest.approx(1.0)
+    assert combine_core(pd.Series(dtype=float), cfg(btc_core=0.5)).to_dict() == {"BTC": 0.5}
+    assert combine_core(w, cfg()).equals(w)
+
+
+def test_vol_target_caps_exposure_and_uses_only_past_returns():
+    p = panel({"A": trend(0.01, noise=0.06), "B": trend(0.008, noise=0.06, seed=5), "BTC": trend(0.002, noise=0.02, seed=6)})
+    r = simulate(p, cfg(target_vol=0.15), "2021-02-01", "2021-04-20")
+    sc = r["scales"]
+    assert len(sc) and (sc["exposure"] <= 1.0 + 1e-9).all() and (sc["scale"] < 1).any()
+    assert ((sc["ex_ante_vol"] * sc["scale"] - 0.15).abs() < 1e-9)[sc["scale"] < 1].all()
+    # تغییر بازده روز D نباید وزن روز D را عوض کند
+    d0 = sc["date"].iloc[2]
+    p2 = panel({k: v.copy() for k, v in {"A": p.close["A"].to_numpy(), "B": p.close["B"].to_numpy(), "BTC": p.close["BTC"].to_numpy()}.items()},
+               opens={c: p.open[c].to_numpy() for c in p.open})
+    p2.close.loc[d0, "A"] *= 1.5
+    sc2 = simulate(p2, cfg(target_vol=0.15), "2021-02-01", "2021-04-20")["scales"]
+    assert sc2.set_index("date").loc[d0, "scale"] == pytest.approx(sc.set_index("date").loc[d0, "scale"])

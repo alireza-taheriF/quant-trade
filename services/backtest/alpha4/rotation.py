@@ -40,6 +40,11 @@ class RotConfig:
     fee: float = 0.001
     slippage: float = 0.0005
     initial: float = 10_000.0
+    # فاز ۵ — فقط اندازه پوزیشن (پیش‌فرض‌ها رفتار فاز ۴ را دقیقاً حفظ می‌کنند)
+    target_vol: float | None = None   # نوسان سالانه هدف سبد؛ None = بدون مقیاس‌دهی
+    vol_window: int = 20              # روزهای گذشته برای ماتریس کوواریانس (تا D−1)
+    max_exposure: float = 1.0         # سقف درگیری سرمایه
+    btc_core: float = 0.0             # سهم ثابت BTC از سبد وقتی رژیم روشن است (بقیه = چرخش)
 
     @property
     def cost(self) -> float:
@@ -116,6 +121,30 @@ def target_weights(score: pd.Series, vol: pd.Series, members: pd.Series, cfg: Ro
     return w
 
 
+def combine_core(w: pd.Series, cfg: RotConfig, btc: str = "BTC") -> pd.Series:
+    """سبد ترکیبی: btc_core در BTC + (1 − btc_core) × وزن‌های چرخش. BTC تکراری جمع می‌شود."""
+    if cfg.btc_core <= 0:
+        return w
+    out = w * (1 - cfg.btc_core)
+    out.loc[btc] = out.get(btc, 0.0) + cfg.btc_core
+    return out
+
+
+def vol_scale(w: pd.Series, lr_window: pd.DataFrame, cfg: RotConfig) -> tuple[float, float]:
+    """ضریب مقیاس k = min(1, هدف نوسان ÷ نوسان پیش‌بین سبد) — فقط کاهش؛ هیچ‌وقت درگیری را از وزن‌های
+    سیگنال (و سقف max_exposure) بالاتر نمی‌برد. نوسان پیش‌بین = √(wᵀ Σ w × 365) با Σ از بازده لگاریتمی
+    روزانه vol_window روز تا بسته شدن D−1 (روز بدون داده = بازده صفر)."""
+    if w.empty or cfg.target_vol is None:
+        return 1.0, float("nan")
+    r = lr_window.reindex(columns=w.index).fillna(0.0)
+    cov = r.cov().to_numpy() * 365
+    sig = float(np.sqrt(max(w.to_numpy() @ cov @ w.to_numpy(), 0.0)))
+    k = min(1.0, cfg.max_exposure / max(float(w.sum()), 1e-12))
+    if sig > 0:
+        k = min(k, cfg.target_vol / sig)
+    return k, sig
+
+
 def simulate(p: Panel, cfg: RotConfig, start: str, end: str, *, exclude: set[str] | None = None,
              only: set[str] | None = None) -> dict:
     a, b = pd.Timestamp(start, tz="UTC"), pd.Timestamp(end, tz="UTC")
@@ -128,6 +157,8 @@ def simulate(p: Panel, cfg: RotConfig, start: str, end: str, *, exclude: set[str
     score, vol, atr = signals(p, cfg)
     px_open, px_close = p.open.ffill(), p.close.ffill()
     prev_close = px_close.shift(1)
+    logret = np.log(p.close).diff()
+    scales = []
 
     cash = cfg.initial
     units: dict[str, float] = {}
@@ -181,7 +212,12 @@ def simulate(p: Panel, cfg: RotConfig, start: str, end: str, *, exclude: set[str
                 last_reb = d
                 stopped.clear()
                 equity = cash + sum(u * float(o[s]) for s, u in units.items())
-                w = target_weights(score.loc[d], vol.loc[d], members_all.loc[d], cfg)
+                w = combine_core(target_weights(score.loc[d], vol.loc[d], members_all.loc[d], cfg), cfg)
+                if cfg.target_vol is not None and not w.empty:
+                    pos = logret.index.get_loc(d)
+                    k, sig = vol_scale(w, logret.iloc[max(0, pos - cfg.vol_window):pos], cfg)   # تا D−1
+                    w = w * k
+                    scales.append({"date": d, "scale": k, "ex_ante_vol": sig, "exposure": float(w.sum())})
                 w = w[[s for s in w.index if np.isfinite(o.get(s, np.nan)) and not np.isnan(p.open.loc[d, s])]]
                 cur = {s: u * float(o[s]) / equity for s, u in units.items()}
                 for s in list(units):                      # اول فروش‌ها
@@ -212,8 +248,15 @@ def simulate(p: Panel, cfg: RotConfig, start: str, end: str, *, exclude: set[str
         eq[-1] = cash
     equity = pd.Series(eq, index=days, dtype=float)
     tr = pd.DataFrame(episodes)
-    return {"equity": equity, "trades": tr, "metrics": metrics(equity, tr, cfg, fees_total, turnover),
-            "config": asdict(cfg), "period": [start, end]}
+    mt = metrics(equity, tr, cfg, fees_total, turnover)
+    if len(equity):
+        mt["turnover_x_avg_equity_per_year"] = round(turnover / float(equity.mean()) / max(len(equity) / 365, 1e-9), 2)
+        mt["fees_pct_avg_equity_per_year"] = round(100 * fees_total / float(equity.mean()) / max(len(equity) / 365, 1e-9), 3)
+    if scales:
+        sc = pd.DataFrame(scales)
+        mt["avg_exposure_at_rebalance"] = round(float(sc["exposure"].mean()), 3)
+    return {"equity": equity, "trades": tr, "metrics": mt, "config": asdict(cfg), "period": [start, end],
+            "scales": pd.DataFrame(scales)}
 
 
 def metrics(eq: pd.Series, tr: pd.DataFrame, cfg: RotConfig, fees: float, turnover: float) -> dict:
