@@ -16,6 +16,7 @@ import { sizePosition } from "./capital";
 import { executeGuardedOrder, type ExchangeLike, type MarketType } from "./exchange";
 import { botEquity, evaluateRisk, initialState, unrealizedPnl, type OpenTrade, type RiskState } from "./riskmonitor";
 import type { Query } from "./worker";
+import { ROTATION_KEY, runRotation } from "./rotation";
 
 export interface Bot {
   id: string;
@@ -195,7 +196,9 @@ export async function runBot(d: RunnerDeps, bot: Bot): Promise<BotTickResult> {
 
   // ۱. بسته‌شدن‌های SL/TP/دستی
   let open = await loadOpen(q, bot.id);
-  const closures = await venue.pollClosures(open);
+  // VT20 سفارش شرطی (SL/TP) روی صرافی ندارد و همه فروش‌هایش سفارش خود runner است؛ پایش «بسته‌شدن بیرونی»
+  // در لایو فروش‌های چرخش را دوباره ثبت می‌کرد. فروش دستی بیرونی را تطبیق حسابداری می‌گیرد و ربات را متوقف می‌کند.
+  const closures = bot.strategy_key === ROTATION_KEY ? [] : await venue.pollClosures(open);
   for (const c of closures) {
     const t = open.find((x) => x.id === c.tradeId);
     if (t) await recordClosure(q, t, c);
@@ -251,6 +254,13 @@ export async function runBot(d: RunnerDeps, bot: Bot): Promise<BotTickResult> {
   if (dec.dailyJustTriggered) {
     await event(q, bot.id, "DAILY_LIMIT", eq.equity, dec.state.hwm, { dailyPnlPct: dec.dailyPnlPct });
     await d.notify(bot.follower_id, `⏸ سقف ضرر روزانه: ارزش ربات ${pct(dec.dailyPnlPct)} نسبت به شروع روز. تا پایان روز (UTC) معامله جدید باز نمی‌شود.`);
+  }
+
+  // ۴الف. استراتژی چرخش (VT20): اجرای تصمیم روزانه پایتون در همین مسیر
+  if (bot.strategy_key === ROTATION_KEY) {
+    const r = await runRotation({ query: q, notify: d.notify, now }, bot, venue, { action: dec.action, reason: dec.reason }, eq.equity, dec.state.hwm);
+    await venue.persist();
+    return { botId: bot.id, action: r.mismatch ? "KILL" : dec.action, equity: eq.equity, drawdownPct: dec.drawdownPct, executed: r.executed, closures: closures.length, detail: r.mismatch ? `ACCOUNTING_MISMATCH ${r.mismatch.join("; ")}` : r.status };
   }
 
   // ۴. سیگنال‌ها

@@ -1,0 +1,46 @@
+{
+ "_doc": "پیش‌ثبت آزمون ۹۰ روزه Paper Trading زنده برای VT20. این فایل هم پیکربندی قفل‌شده‌ای است که کار روزانه (alpha4.live) از آن می‌خواند و هم معیارهای قبول/توقف. هش sha256 آن در هر تصمیم روزانه (rotation_decisions.strategy_sha256) ثبت می‌شود؛ هر تغییر یعنی پیش‌ثبت جدید و شروع دوباره شمارش ۹۰ روز.",
+ "status": "approved",
+ "approved_at": "2026-12-11",
+ "approved_by": "معمار کوانت — پیام ۱۴۰۵/۰۹/۲۰ (تأیید VT20 برای آزمون ۹۰ روزه با سقف ۱٬۰۰۰ دلار مجازی و معیارهای زیر)",
+ "strategy": {
+  "key": "VT20",
+  "source": "alpha4/preregistration_5.json (sha256 a6e8cc649cca…)، آزمایش ۴۲، روی سیگنال آزمایش ۳۳ فاز ۴",
+  "config": {"lookback": 14, "rebalance": 7, "top_k": 10, "weighting": "inverse_vol", "cap_mult": 2.0, "abs_momentum": true,
+             "trail_atr": 3.0, "atr_len": 14, "band": 0.02, "target_vol": 0.20, "vol_window": 20, "max_exposure": 1.0, "btc_core": 0.0,
+             "fee": 0.001, "slippage": 0.0005},
+  "regime_confirm_days": 3,
+  "universe": {"top_n": 100, "min_volume_usd": 20000000, "min_history_days": 90, "history_start": "2020-01-01"},
+  "symbols_frozen": ["A", "AAVE", "ADA", "AERO", "ALGO", "APT", "AR", "ARB", "ASTER", "ATOM", "AVAX", "AXS", "BCH", "BNB", "BONK", "BTC", "CAKE", "CFX", "COMP", "CRCLB", "CRV", "DASH", "DCR", "DOGE", "DOT", "ENA", "ENS", "ETC", "ETH", "ETHFI", "FET", "FF", "FIL", "FLOKI", "GENIUS", "GNO", "GRAM", "GRT", "HBAR", "ICP", "INJ", "IOTA", "JASMY", "JST", "JTO", "JUP", "KAIA", "KITE", "KMNO", "LDO", "LINK", "LTC", "MANA", "MET", "MORPHO", "NEO", "NEXO", "NIGHT", "NVDAB", "ONDO", "OP", "PENDLE", "PENGU", "PEPE", "PROM", "PUMP", "PYTH", "QNT", "RAY", "RENDER", "RUNE", "S", "SEI", "SENT", "SHIB", "SKY", "SOL", "SPCXB", "STRK", "STX", "SUI", "SUN", "SYRUP", "THETA", "TIA", "TRUMP", "TWT", "UNI", "VET", "VIRTUAL", "WIF", "WLD", "WLFI", "XEC", "XLM", "XPL", "XRP", "XTZ", "ZAMA", "ZRO", "币安人生"],
+  "_symbols_note": "همان ۱۰۱ نماد بک‌تست فاز ۴/۵؛ ارز تازه لیست‌شده اضافه نمی‌شود. فیلتر یونیورس روزانه (حجم و سابقه) مثل بک‌تست روی همین فهرست اعمال می‌شود."
+ },
+ "execution": {
+  "venue": "PAPER (PaperExchange) با قیمت عمومی Binance spot از CCXT؛ همان runner مشترک لایو",
+  "data": "کندل روزانه بسته‌شده Binance spot از CCXT (فقط کندل‌های تمام‌شده)",
+  "decision_time": "هر روز بعد از ۰۰:۱۰ UTC؛ تصمیم روز D فقط از کندل‌های تا D−1 و قیمت لحظه تصمیم (به‌جای باز شدن D)",
+  "stale_data_rule": "اگر کندل D−1 برای BTC یا کمتر از ۹۰٪ نمادهایی که کندل D−2 دارند آمده باشد، تصمیم ساخته نمی‌شود؛ تا ۰۶:۰۰ UTC هر ۱۰ دقیقه دوباره، بعد تصمیم SKIPPED و هشدار",
+  "budget_usdt": 1000,
+  "paper_initial_cash_usdt": 1000,
+  "kill_switch": "۱۰٪ افت از اوج Equity ربات (بودجه + PnL تحقق‌یافته + باز) — پایش هر دقیقه؛ بستن همه، توقف، ادامه فقط دستی",
+  "daily_loss_limit": "۵٪ (زیرساخت فاز ۲): در روز خورده‌شده خریدها انجام نمی‌شوند ولی فروش‌ها انجام می‌شوند",
+  "price_guard": "خریدی که قیمت لحظه اجرا بیش از ۵٪ با قیمت مرجع تصمیم فاصله دارد انجام نمی‌شود (FAILED با PRICE_MOVED)",
+  "budget_cap": "مجموع ارزش خرید پوزیشن‌های باز هرگز از بودجه (۱٬۰۰۰ دلار) بیشتر نمی‌شود"
+ },
+ "test": {
+  "min_duration_days": 90,
+  "start": "روز اولین تصمیم اجراشده (DONE) — در گزارش ثبت می‌شود",
+  "emergency_stop_immediate_reject": [
+   "فعال شدن Kill Switch (۱۰٪ افت از اوج)",
+   "عدم تطابق حسابداری: اختلاف نقد دفتر و حساب Paper بیش از ۰٫۰۱ دلار، یا اختلاف مقدار هر نماد بیش از ۱e-8 (runner خودکار ربات را با ACCOUNTING_MISMATCH متوقف می‌کند)",
+   "باگ اجرایی: سفارش تکراری (دو client_order_id برای یک تصمیم/ترتیب ممکن نیست؛ هر نقض = باگ)، تصمیم دوباره برای یک روز، یا هر خطای سفارشی که علتش بازار نباشد"
+  ],
+  "acceptance_for_first_real_money_stage_1000": {
+   "1_no_execution_errors": "هیچ سفارش FAILED با علت غیر بازاری، هیچ سفارش تکراری، هیچ رویداد ACCOUNTING_MISMATCH؛ و واگرایی شبیه‌ساز/Runner در ممیزی هفتگی: بازپخش شبیه‌ساز با کندل‌های واقعی همان دوره و قیمت‌های مرجع تصمیم‌ها باید همان نمادها را نگه دارد و Equity پایان هر هفته‌اش حداکثر ۱٪ با Equity ربات فاصله داشته باشد",
+   "2_max_drawdown_lt": 0.12,
+   "_2_note": "افت حداکثر روی کمینه Equity دقیقه‌ای هر روز (bot_equity_daily.min) نسبت به بیشینه قبلی، در کل دوره",
+   "3_costs_within_model": "هزینه واقعی هر طرف = |قیمت پرشدن/قیمت مرجع − ۱| در جهت زیان + نرخ کارمزد؛ میانگین وزنی (با حجم) کل دوره باید بین ۰٫۱۵٪ و ۰٫۲۰٪ هر طرف (۰٫۳٪ تا ۰٫۴٪ رفت‌وبرگشت) باشد. کمتر از ۰٫۱۵٪ رد نیست ولی گزارش می‌شود",
+   "4_net_pnl": "سود خالص کل دوره > ۰. اگر رژیم در کل ۹۰ روز خاموش ماند: ضرر ۰ و تمدید دوره تا دیدن حداقل یک چرخه کامل رژیم روشن (روشن شدن تا خاموش شدن)، سپس همین معیارها"
+  },
+  "_paper_limitation": "در Paper لغزش از تیکر عمومی (bid/ask) + ۰٫۰۵٪ ثابت مدل می‌شود؛ اثر عمق دفتر سفارش دیده نمی‌شود. معیار ۳ در Paper فقط اسپرد و جابه‌جایی قیمت بین تصمیم و اجرا را می‌سنجد."
+ }
+}

@@ -177,7 +177,8 @@ export async function makeVenueFactory(query: Query, masterKeyHex: string) {
   const takerFee = Number(process.env.LIVE_TAKER_FEE ?? 0.001);
   const slippage = Number(process.env.LIVE_SLIPPAGE_EST ?? 0.0005);
   return async (bot: import("./runner").Bot) => {
-    if (bot.exec_mode === "PAPER") return paperVenue(query, bot, feedFor(bot.market_type), initialCash);
+    // VT20: حساب Paper دقیقاً با نقد برابر بودجه شروع می‌شود تا دفتر و حساب قابل تطبیق باشند
+    if (bot.exec_mode === "PAPER") return paperVenue(query, bot, feedFor(bot.market_type), bot.strategy_key === "VT20" ? Number(bot.capital_budget_usdt) : initialCash);
     if (!bot.exchange_key_id) throw new Error("LIVE_BOT_WITHOUT_EXCHANGE_KEY");
     const { rows } = await query(`SELECT * FROM exchange_api_keys WHERE id = $1 AND user_id = $2 AND is_active`, [bot.exchange_key_id, bot.follower_id]);
     if (!rows[0]) throw new Error("EXCHANGE_KEY_NOT_ACTIVE");

@@ -1,0 +1,15 @@
+[Unit]
+Description=Quant execution worker (runner: Paper/Live, Kill Switch, VT20 execution, Telegram)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/quant/vt20.env
+WorkingDirectory=/opt/quant-trade/services/execution-engine
+ExecStart=/usr/bin/env npx tsx src/worker.ts
+Restart=always
+RestartSec=10
+User=quant
+
+[Install]
+WantedBy=multi-user.target

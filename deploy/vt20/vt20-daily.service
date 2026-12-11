@@ -1,0 +1,15 @@
+[Unit]
+Description=VT20 daily decision job (closed daily candles -> decide_day -> rotation_orders)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/quant/vt20.env
+WorkingDirectory=/opt/quant-trade/services/backtest
+ExecStart=/opt/quant-trade/.venv/bin/python -m alpha4.live --store /opt/quant-trade/data/ohlcv-live --daemon
+Restart=always
+RestartSec=30
+User=quant
+
+[Install]
+WantedBy=multi-user.target

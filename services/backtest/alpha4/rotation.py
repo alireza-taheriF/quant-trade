@@ -17,7 +17,7 @@ Rebalance بینش. لبه ناخالص = سود ناخالص ÷ مجموع حج
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 
 import numpy as np
 import pandas as pd
@@ -145,6 +145,100 @@ def vol_scale(w: pd.Series, lr_window: pd.DataFrame, cfg: RotConfig) -> tuple[fl
     return k, sig
 
 
+@dataclass
+class RotState:
+    """وضعیت مسیر-وابسته استراتژی (بین روزها). در بک‌تست در حافظه، در اجرای زنده در جدول rotation_state."""
+    last_reb: pd.Timestamp | None = None
+    prev_on: bool = False
+    peak: dict = field(default_factory=dict)        # بیشینه بسته شدن از ورود، برای حد ضرر متحرک
+
+
+class Precomp:
+    """محاسبات وابسته به پنل (همه point-in-time، ردیف D فقط از داده تا D−1)."""
+
+    def __init__(self, p: Panel, cfg: RotConfig, members: pd.DataFrame | None = None):
+        self.p = p
+        self.score, self.vol, self.atr = signals(p, cfg)
+        self.prev_close = p.close.ffill().shift(1)
+        self.logret = np.log(p.close).diff()
+        self.members = p.universe if members is None else members
+
+
+def decide_day(pc: Precomp, cfg: RotConfig, d: pd.Timestamp, o: pd.Series, cash: float, units: dict[str, float],
+               st: RotState) -> tuple[list[dict], dict]:
+    """تصمیم روز D — مشترک بین بک‌تست و اجرای زنده.
+
+    ورودی: قیمت باز شدن D (o)، نقد و دارایی فعلی، وضعیت. خروجی: سفارش‌ها به ترتیب اجرا
+    ({sym, qty علامت‌دار, price مرجع, reason}) و اطلاعات تصمیم. st درجا به‌روز می‌شود
+    (last_reb، prev_on، peak برای خریدهای تازه و حذف فروخته‌شده‌ها). اندازه خریدها با شبیه‌سازی
+    پر شدن سفارش‌های قبلی همان روز در قیمت مرجع و مدل هزینه حساب می‌شود.
+    """
+    cash_l, units_l = cash, dict(units)
+    orders: list[dict] = []
+    info: dict = {"date": d, "regime_on": bool(pc.p.regime.loc[d]), "regime_changed": None, "rebalance": False}
+
+    def order(sym, qty, reason):
+        nonlocal cash_l
+        px = float(o[sym])
+        cash_l -= qty * px + abs(qty) * px * cfg.cost
+        units_l[sym] = units_l.get(sym, 0.0) + qty
+        if units_l[sym] <= 1e-12:
+            units_l.pop(sym)
+            st.peak.pop(sym, None)
+        orders.append({"sym": sym, "qty": qty, "price": px, "reason": reason})
+
+    on = info["regime_on"]
+    if on != st.prev_on:
+        info["regime_changed"] = "ON" if on else "OFF"
+    if not on:
+        for s in list(units_l):
+            order(s, -units_l[s], "REGIME_OFF")
+    else:
+        for s in list(units_l):                            # حد ضرر متحرک (با بسته شدن D−1)
+            atr = pc.atr.loc[d, s]
+            if np.isfinite(atr) and s in st.peak and pc.prev_close.loc[d, s] < st.peak[s] - cfg.trail_atr * atr:
+                order(s, -units_l[s], "TRAIL")
+        reb = (not st.prev_on) or st.last_reb is None or (d - st.last_reb).days >= cfg.rebalance
+        if reb:
+            st.last_reb = d
+            info["rebalance"] = True
+            equity = cash_l + sum(u * float(o[s]) for s, u in units_l.items())
+            w = combine_core(target_weights(pc.score.loc[d], pc.vol.loc[d], pc.members.loc[d], cfg), cfg)
+            if cfg.target_vol is not None and not w.empty:
+                pos = pc.logret.index.get_loc(d)
+                k, sig = vol_scale(w, pc.logret.iloc[max(0, pos - cfg.vol_window):pos], cfg)   # تا D−1
+                w = w * k
+                info |= {"scale": k, "ex_ante_vol": sig}
+            w = w[[s for s in w.index if np.isfinite(o.get(s, np.nan)) and not np.isnan(pc.p.open.loc[d, s])]]
+            info["targets"] = {k2: float(v) for k2, v in w.items()}
+            info["exposure"] = float(w.sum())
+            info["equity_ref"] = equity
+            cur = {s: u * float(o[s]) / equity for s, u in units_l.items()}
+            for s in list(units_l):                        # اول فروش‌ها
+                tw = float(w.get(s, 0.0))
+                if tw == 0.0:
+                    order(s, -units_l[s], "ROTATE")
+                elif cur[s] - tw >= cfg.band:
+                    order(s, -(cur[s] - tw) * equity / float(o[s]), "TRIM")
+            for s, tw in w.items():                        # بعد خریدها (محدود به نقد موجود)
+                cw = units_l.get(s, 0.0) * float(o[s]) / equity
+                if tw - cw >= cfg.band:
+                    spend = min((tw - cw) * equity, cash_l / (1 + cfg.cost))
+                    if spend > 1.0:
+                        new = s not in units_l
+                        order(s, spend / float(o[s]), "ENTER" if new else "ADD")
+                        st.peak.setdefault(s, float(o[s]))
+    st.prev_on = on
+    return orders, info
+
+
+def update_peaks(st: RotState, units: dict[str, float], close: pd.Series) -> None:
+    """پایان روز: بیشینه بسته شدن هر نماد در دست به‌روز می‌شود."""
+    for s in units:
+        c = float(close[s])
+        st.peak[s] = max(st.peak.get(s, c), c)
+
+
 def simulate(p: Panel, cfg: RotConfig, start: str, end: str, *, exclude: set[str] | None = None,
              only: set[str] | None = None) -> dict:
     a, b = pd.Timestamp(start, tz="UTC"), pd.Timestamp(end, tz="UTC")
@@ -154,20 +248,18 @@ def simulate(p: Panel, cfg: RotConfig, start: str, end: str, *, exclude: set[str
         members_all.loc[:, [c for c in members_all.columns if c in exclude]] = False
     if only is not None:
         members_all.loc[:, [c for c in members_all.columns if c not in only]] = False
-    score, vol, atr = signals(p, cfg)
+    pc = Precomp(p, cfg, members_all)
     px_open, px_close = p.open.ffill(), p.close.ffill()
-    prev_close = px_close.shift(1)
-    logret = np.log(p.close).diff()
     scales = []
 
     cash = cfg.initial
     units: dict[str, float] = {}
     ep: dict[str, dict] = {}
-    peak: dict[str, float] = {}
+    st = RotState()
     episodes, eq, fees_total, turnover = [], [], 0.0, 0.0
-    last_reb, prev_on, stopped = None, False, set()
+    decisions = []
 
-    def trade(sym: str, d, qty: float, price: float):
+    def trade(sym: str, d, qty: float, price: float, reason: str | None = None):
         nonlocal cash, fees_total, turnover
         notional = abs(qty) * price
         fee = notional * cfg.cost
@@ -182,69 +274,28 @@ def simulate(p: Panel, cfg: RotConfig, start: str, end: str, *, exclude: set[str
         units[sym] = units.get(sym, 0.0) + qty
         if units[sym] <= 1e-12:
             units.pop(sym)
-            peak.pop(sym, None)
             done = ep.pop(sym)
-            done |= {"exit_time": d, "pnl_gross": done["gross_flow"], "pnl": done["gross_flow"] - done["fees"]}
+            done |= {"reason": reason, "exit_time": d, "pnl_gross": done["gross_flow"], "pnl": done["gross_flow"] - done["fees"]}
             done["ret_gross"] = done["pnl_gross"] / done["buy_notional"]
             done["net_ret"] = done["pnl"] / done["buy_notional"]
             episodes.append(done)
 
-    def sell_all(sym, d, price, reason):
-        if sym in units:
-            ep[sym]["reason"] = reason
-            trade(sym, d, -units[sym], price)
-
-    for i, d in enumerate(days):
+    for d in days:
         o = px_open.loc[d]
-        on = bool(p.regime.loc[d])
-        if not on:
-            for s in list(units):
-                sell_all(s, d, float(o[s]), "REGIME_OFF")
-            stopped.clear()
-        else:
-            for s in list(units):                          # حد ضرر متحرک (با بسته شدن D−1)
-                c_prev = prev_close.loc[d, s]
-                if np.isfinite(atr.loc[d, s]) and c_prev < peak[s] - cfg.trail_atr * atr.loc[d, s]:
-                    sell_all(s, d, float(o[s]), "TRAIL")
-                    stopped.add(s)
-            reb = (not prev_on) or last_reb is None or (d - last_reb).days >= cfg.rebalance
-            if reb:
-                last_reb = d
-                stopped.clear()
-                equity = cash + sum(u * float(o[s]) for s, u in units.items())
-                w = combine_core(target_weights(score.loc[d], vol.loc[d], members_all.loc[d], cfg), cfg)
-                if cfg.target_vol is not None and not w.empty:
-                    pos = logret.index.get_loc(d)
-                    k, sig = vol_scale(w, logret.iloc[max(0, pos - cfg.vol_window):pos], cfg)   # تا D−1
-                    w = w * k
-                    scales.append({"date": d, "scale": k, "ex_ante_vol": sig, "exposure": float(w.sum())})
-                w = w[[s for s in w.index if np.isfinite(o.get(s, np.nan)) and not np.isnan(p.open.loc[d, s])]]
-                cur = {s: u * float(o[s]) / equity for s, u in units.items()}
-                for s in list(units):                      # اول فروش‌ها
-                    tw = float(w.get(s, 0.0))
-                    if tw == 0.0:
-                        if s in ep:
-                            ep[s]["reason"] = "ROTATE"
-                        trade(s, d, -units[s], float(o[s]))
-                    elif cur[s] - tw >= cfg.band:
-                        trade(s, d, -(cur[s] - tw) * equity / float(o[s]), float(o[s]))
-                for s, tw in w.items():                    # بعد خریدها (محدود به نقد موجود)
-                    cw = units.get(s, 0.0) * float(o[s]) / equity
-                    if tw - cw >= cfg.band:
-                        spend = min((tw - cw) * equity, cash / (1 + cfg.cost))
-                        if spend > 1.0:
-                            trade(s, d, spend / float(o[s]), float(o[s]))
-                            peak.setdefault(s, float(o[s]))
-        prev_on = on
+        orders, info = decide_day(pc, cfg, d, o, cash, units, st)
+        for od in orders:
+            trade(od["sym"], d, od["qty"], od["price"], od["reason"])
+        if "scale" in info:
+            scales.append({"date": d, "scale": info["scale"], "ex_ante_vol": info["ex_ante_vol"], "exposure": info["exposure"]})
+        decisions.append({"date": d, "orders": len(orders), **{k: info.get(k) for k in ("regime_on", "regime_changed", "rebalance", "exposure")}})
         c = px_close.loc[d]
-        for s in units:
-            peak[s] = max(peak.get(s, float(c[s])), float(c[s]))
+        update_peaks(st, units, c)
         eq.append(cash + sum(u * float(c[s]) for s, u in units.items()))
     # پایان دوره: پوزیشن‌های باز با بسته شدن آخر روز بسته می‌شوند (برای معیار، بدون اثر روی منحنی جز هزینه)
     if len(days):
         last = days[-1]
         for s in list(units):
-            sell_all(s, last, float(px_close.loc[last, s]), "PERIOD_END")
+            trade(s, last, -units[s], float(px_close.loc[last, s]), "PERIOD_END")
         eq[-1] = cash
     equity = pd.Series(eq, index=days, dtype=float)
     tr = pd.DataFrame(episodes)
@@ -256,7 +307,7 @@ def simulate(p: Panel, cfg: RotConfig, start: str, end: str, *, exclude: set[str
         sc = pd.DataFrame(scales)
         mt["avg_exposure_at_rebalance"] = round(float(sc["exposure"].mean()), 3)
     return {"equity": equity, "trades": tr, "metrics": mt, "config": asdict(cfg), "period": [start, end],
-            "scales": pd.DataFrame(scales)}
+            "scales": pd.DataFrame(scales), "decisions": pd.DataFrame(decisions)}
 
 
 def metrics(eq: pd.Series, tr: pd.DataFrame, cfg: RotConfig, fees: float, turnover: float) -> dict:
