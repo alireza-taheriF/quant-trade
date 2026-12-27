@@ -1,3 +1,4 @@
+import {advise} from './advice.js'
 import {gateway} from './gateway.js'
 import {catalog,updateCatalog} from './store.js'
 import {guard} from './access.js'
@@ -32,6 +33,22 @@ async function market(db,interval='1h',symbol='BTC',execution=false){
   return {source,ticks,candles}
  }
  const sources={
+  Kraken:{
+   url:'https://api.kraken.com/0/public/',
+   async prices(){
+    const response=await fetch(this.url+'Ticker?pair=XBTUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XRPUSDT,ADAUSDT,AVAXUSDT,ATOMUSDT,BCHUSDT,DOTUSDT,LINKUSDT,LTCUSDT,XDGUSDT',{signal:AbortSignal.timeout(4000)})
+    if(!response.ok)throw Error('HTTP '+response.status)
+    const at=Date.parse(response.headers.get('date'))
+    if(!Number.isFinite(at)||Math.abs(Date.now()-at)>120000)throw Error('stale tick')
+    const result=(await response.json()).result
+    return Object.entries(result).map(([key,t])=>[key.slice(0,-4).replace('XBT','BTC').replace('XDG','DOGE'),t.c[0],(t.c[0]/t.o-1)*100,at])
+   },
+   async bars(){
+    const pair=(symbol==='BTC'?'XBT':symbol==='DOGE'?'XDG':symbol)+'USDT'
+    const bars=await request(this.url+'OHLC?pair='+pair+'&interval='+(duration/60000))
+    return bars.result[pair].slice(-80).map(([at,o,h,l,c,avg,v])=>[at*1000,o,h,l,c,v])
+   }
+  },
   Bybit:{
    url:'https://api.bybit.com/v5/market/',
    async prices(){
@@ -113,6 +130,7 @@ async function market(db,interval='1h',symbol='BTC',execution=false){
     if(tick&&Math.abs(Date.now()-tick[3])<60000&&/^\d+(\.\d+)?$/.test(tick[1])&&+tick[1]>0)return String(tick[1])
     continue
    }
+   if(!prices.some(t=>t[0]===symbol))continue
    const cached=await read(key,paused?110000:45000)
    if(!cached&&paused)continue
    const bars=cached||await provider.bars()
@@ -129,7 +147,7 @@ async function market(db,interval='1h',symbol='BTC',execution=false){
 async function handle(req,env){
  const u=new URL(req.url),path=u.pathname,db=env.DB
  if(path==='/api/gateway')return gateway(req,env,handle)
- if(path==='/')return new Response(SITE_PAGE,{headers:{...headers,'Content-Type':'text/html;charset=utf-8','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; script-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'"}})
+ if(path==='/')return new Response(SITE_PAGE,{headers:{...headers,'Content-Type':'text/html;charset=utf-8','Content-Security-Policy':"default-src 'self'; frame-src https://s.tradingview.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; script-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'"}})
  if(path==='/api/dollar')return json(await dollar())
  if(path==='/api/market')return json(await market(db,u.searchParams.get('i')||'1h',u.searchParams.get('s')||'BTC'))
  if(!path.startsWith('/api/'))return new Response('Not found',{status:404})
@@ -140,6 +158,7 @@ async function handle(req,env){
  const me=()=>row(db,'SELECT * FROM members WHERE uid=?',uid)
  let m=await me();must(!m||m.role!=='owner'||admin)
  const owner=admin&&m?.role==='owner',now=Date.now(),level=getLevel(m,now)
+ if(path==='/api/advice')return json(await advise(level,u.searchParams.get('s'),u.searchParams.get('i'),(i,s)=>market(db,i,s)))
  if(path==='/api/me'){
   const setup=await row(db,'SELECT payment FROM settings WHERE id=?',1)
   const data={...await catalog(db),email,admin,owner:!!owner,configured:!!setup,level}
@@ -172,8 +191,9 @@ async function handle(req,env){
  }else if(op==='config'){
   must(owner);await configure(env,b);if(b.token&&new URL(req.url).hostname.endsWith('.chatgpt.site'))await activate(env)
  }else if(op==='sync'){
-  must(owner||m?.status==='pending'||(await row(db,"SELECT id FROM invoices WHERE uid=? AND status='pending'",uid)))
-  await sync(env)
+  must(m)
+  if(owner||m?.status==='pending'||(await row(db,"SELECT id FROM invoices WHERE uid=? AND status='pending'",uid)))
+   await sync(env)
  }else if(op==='resend'){
   must(owner)
   const inv=await row(db,"SELECT * FROM invoices WHERE id=? AND status='pending'",b.id)

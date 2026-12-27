@@ -15,8 +15,9 @@ write(root+'/public/style.css',read('src/style.css','utf8').replace('data:font/w
 write(root+'/public/vazir.woff2',font)
 for(const name of ['FONT-LICENSE','ICON-LICENSE'])copyFileSync(name,root+'/public/'+name+'.txt')
 const worker=read('src/worker.js','utf8')
-const prices=worker.slice(worker.indexOf('const feeds='),worker.indexOf('async function handle(')).replace('  Bybit:{',read('kraken.txt','utf8')+'  Bybit:{')
+const prices=worker.slice(worker.indexOf('const feeds='),worker.indexOf('async function handle('))
 const entry=`import {coins} from './terms.js'
+import {advise} from './advice.js'
 import {must,row,run} from './logic.js'
 import {dollar} from './rate.js'
 ${prices}
@@ -29,11 +30,21 @@ export default async function handler(req,res){
  if(req.method!=='GET')return res.status(405).end()
  const u=new URL(req.url,'https://localhost')
  try{
+ if(u.pathname==='/api/advice'){
+  res.setHeader('Cache-Control','private, no-store')
+  const session=req.cookies?.['__Host-qt']
+  must(session,'ابتدا وارد حساب شوید.',401)
+  const r=await fetch('https://quant-trade-fa.orderlymite32768.chatgpt.site/api/gateway',{method:'POST',redirect:'error',headers:{'OAI-Sites-Authorization':'Bearer '+process.env.QT_SERVICE,'X-QT-Server':'1','Content-Type':'application/json'},body:JSON.stringify({op:'me',session}),signal:AbortSignal.timeout(10000)})
+  must(r.ok,'بررسی دسترسی انجام نشد.',503)
+  const {level}=await r.json()
+  return res.status(200).json(await advise(level,u.searchParams.get('s'),u.searchParams.get('i'),(i,s)=>market(db,i,s)))
+ }
  const result=u.pathname==='/api/dollar'?await dollar():await market(db,u.searchParams.get('i')||'1h',u.searchParams.get('s')||'BTC')
  res.setHeader('Cache-Control','public, max-age=0, s-maxage=15')
  return res.status(200).json(result)
  }catch(e){return res.status(e.status||503).json({sources:e.failures,error:e.status?e.message:'سرویس قیمت در دسترس نیست'})}
 }`
 await build({stdin:{contents:entry,resolveDir:process.cwd()+'/src'},bundle:true,format:'esm',platform:'node',minify:true,outfile:root+'/api/market.mjs'})
+write(root+'/api/advice.mjs',"export {default} from './market.mjs'\n")
 write(root+'/api/dollar.mjs',"export {default} from './market.mjs'\n")
-write(root+'/vercel.json',JSON.stringify({framework:null,outputDirectory:'public',headers:[{source:'/(.*)',headers:[{key:'Cache-Control',value:'no-store'},{key:'X-Robots-Tag',value:'noindex, nofollow'},{key:'X-Content-Type-Options',value:'nosniff'},{key:'Referrer-Policy',value:'no-referrer'},{key:'Content-Security-Policy',value:"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}]}]},null,2))
+write(root+'/vercel.json',JSON.stringify({framework:null,outputDirectory:'public',headers:[{source:'/(.*)',headers:[{key:'Cache-Control',value:'no-store'},{key:'X-Robots-Tag',value:'noindex, nofollow'},{key:'X-Content-Type-Options',value:'nosniff'},{key:'Referrer-Policy',value:'no-referrer'},{key:'Content-Security-Policy',value:"default-src 'self'; frame-src https://s.tradingview.com; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"}]}]},null,2))

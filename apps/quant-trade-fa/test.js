@@ -22,6 +22,7 @@ const original=globalThis.fetch
 const order=(buy)=>({status:'FILLED',executedQty:'1',cummulativeQuoteQty:buy?'100':'105',fills:[{qty:'1',commission:'0.1',commissionAsset:'USDT'}]})
 globalThis.fetch=async(url,opt)=>{
  const u=new URL(url)
+ if(u.hostname==='api.kraken.com')return Response.json({}, {status:503})
  if(u.hostname==='call1.tgju.org')return Response.json({current:{price_dollar_rl:{p:'2,000,000',ts:new Date(Date.now()+12600000).toISOString().slice(0,19).replace('T',' ')}}})
  if(u.hostname==='api.telegram.org'){
   const b=JSON.parse(opt.body),method=u.pathname.split('/').pop()
@@ -239,19 +240,73 @@ test('direct owner login, manager catalog and member isolation',async()=>{
  assert.ok((await bridge('me',{},session)).locked)
 })
 test('authenticated support webhook, private routing, replay suppression',async()=>{
- let secret;const sent=[],old=globalThis.fetch
+ let secret,keyboard;const sent=[],old=globalThis.fetch
  try{
  globalThis.fetch=async(url,opt)=>{
  const b=JSON.parse(opt.body);if(b.secret_token)secret=b.secret_token
+ if(b.reply_markup)keyboard=b.reply_markup.inline_keyboard
  if(url.endsWith('copyMessage'))sent.push(b.chat_id)
  return Response.json({ok:true,result:{message_id:11}})
  }
  await bridge('install-bot')
  const message=(id,text)=>({update_id:id,message:{text,from:{id:4444},chat:{id:4444,type:'private'},message_id:id}})
  await bridge('telegram',message(8,'/support'),'','bad',403)
- await bridge('telegram',message(8,'/support'),'',secret)
+ await bridge('telegram',message(7,'/start'),'',secret)
+ assert.ok(keyboard.flat().some(b=>b.url?.endsWith('#dashboard')))
+ const data=keyboard.flat().find(b=>b.callback_data==='support').callback_data
+ await bridge('telegram',{update_id:8,callback_query:{data,id:'q',from:{id:4444},message:message(7).message}},'',secret)
  await bridge('telegram',message(9,'help'),'',secret)
  await bridge('telegram',message(9,'help'),'',secret)
  assert.deepEqual(sent,['12345'])
+ }finally{globalThis.fetch=old}
+})
+import {advise,analyze} from './src/advice.js'
+import {frames} from './src/terms.js'
+test('robot enforces tiers, rejects gaps and stale data, ignores open candle, requires confirmation',async()=>{
+ const sample=(i,down=false)=>{
+  const ms=frames[i]*60000,now=Math.floor(Date.now()/ms)*ms
+  return {source:'Kraken',candles:Array.from({length:71},(_,j)=>{
+   const p=down?200-j:100+j+(j%2?3:0)
+   return [now-(70-j)*ms,p,p+1,p-1,p,10]
+  })}
+ }
+ for(const args of [[0,'BTC','1h'],[1,'ADA','1h'],[1,'BTC','15m'],[2,'BTC','1d'],[2,'PEPE','1h']])await assert.rejects(advise(...args,sample),{status:403})
+ const get=i=>sample(i)
+ assert.equal((await advise(1,'BTC','1h',get)).stop,undefined)
+ const a=await advise(2,'BTC','15m',get)
+ assert.ok(a.action==='entry'&&a.target>a.price&&a.price>a.stop)
+ assert.equal(a.price,172)
+ assert.equal((await advise(3,'PEPE','1d',i=>sample(i,i==='4h'))).action,'wait')
+ assert.equal((await advise(3,'PEPE','4h',i=>sample(i,true))).action,'exit')
+ const x=get('1h')
+ assert.throws(()=>analyze(x,'1h',Date.now()+3*H),{status:503})
+ x.candles[50][0]-=H
+ assert.throws(()=>analyze(x,'1h'),{status:503})
+})
+test('webhook activation and paid plan visible to same Vercel session, including retry',async()=>{
+ let secret;const old=globalThis.fetch
+ try{
+  globalThis.fetch=async(url,opt)=>{
+   const b=JSON.parse(opt.body);if(b.secret_token)secret=b.secret_token
+   return Response.json({ok:true,result:{}})
+  }
+  await bridge('install-bot')
+  const {session}=await bridge('register',{...account,email:'trial@example.test',password:'example-password-123',repeat:'example-password-123'})
+  const read=()=>bridge('me',{},session)
+  assert.equal((await read()).level,0)
+  const m=await row(env.DB,'SELECT * FROM members WHERE email=?','trial@example.test')
+  const approve=(n,id)=>bridge('telegram',{update_id:n,callback_query:{id:String(n),data:'y:'+id,from:{id:12345},message:{chat:{id:12345,type:'private'},text:'test'}}},'',secret)
+  await approve(31,m.request_id)
+  assert.equal((await read()).level,2)
+  const q=await bridge('quote',{plan:3,days:30},session)
+  await bridge('invoice',{quote:q.id,plan:3,kind:'wallet',ref:'c'.repeat(64)},session)
+  const pending=await read()
+  assert.equal(pending.invoice.status,'pending')
+  await approve(32,pending.invoice.id)
+  await approve(33,pending.invoice.id)
+  await bridge('sync',{},session)
+  const paid=await read()
+  assert.equal(paid.level,3);assert.equal(paid.invoice.status,'paid')
+  assert.equal(paid.profile.expires,pending.profile.expires+month)
  }finally{globalThis.fetch=old}
 })

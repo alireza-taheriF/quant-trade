@@ -38,3 +38,11 @@ input,textarea{background:#fbfcfa}select{appearance:auto;background-image:none}
 :focus-visible{outline-color:#15946d}
 @media(max-width:940px){.hero{grid-template-columns:1fr;gap:28px}.hero h1{font-size:clamp(1.85rem,7.7vw,3rem)}header .bar{flex-wrap:wrap;height:auto;gap:0;padding-top:10px}nav{display:flex;order:3;flex:0 0 100%;justify-content:center;gap:24px;padding:12px 0;font-size:.9rem;white-space:nowrap}nav a:first-child{display:none}:root{scroll-padding-top:127px}.guide ol{grid-template-columns:1fr;gap:7px}.hero{padding:35px 0}.chartbox{text-align:left}}
 @media(max-width:520px){nav{justify-content:space-between;font-size:.85rem;gap:6px}.copy p{font-size:.96rem}.hero h1{letter-spacing:-1px}.account #login{display:inline-flex}.guide{padding:14px}.grid,.layout{gap:9px}.card{padding:18px}.grid .panel{flex-wrap:wrap}.chartbox .row{gap:6px}.asset b{font-size:.88rem}.asset .token{width:34px;height:34px}.big,.secondary.big{min-height:43px;padding-inline:9px}.bar .logo{font-size:1.12rem}}
+.robot{margin:24px 0;border-top:3px solid #19705c}
+.robot .filters{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:14px 0}
+.robot .filters label{margin:0;flex:1;min-width:120px}
+.robot iframe{border:0;width:100%;height:370px;border-radius:12px}
+#signal{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);gap:20px;margin-block:18px;align-items:center}
+.insight{overflow-wrap:anywhere}
+.robot summary{cursor:pointer}
+@media(max-width:800px){#signal{grid-template-columns:1fr}.robot iframe{height:310px}.robot .filters button{width:100%}}
