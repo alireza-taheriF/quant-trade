@@ -19,7 +19,8 @@ export async function guard(req,env,uid,email,path){
    return send('',0)
   }
   const b=await req.json()
-  must(typeof b.password==='string'&&b.password.length>=12&&b.password.length<=128&&b.email?.trim().toLowerCase()===email,'ایمیل حساب و رمز ۱۲ تا ۱۲۸ کاراکتری لازم است.',400)
+  must(typeof b.password==='string'&&b.password.length>=12&&b.password.length<=128 ,'رمز شخصی باید بین ۱۲ و ۱۲۸ کاراکتر باشد.',400)
+  must(typeof b.email==='string'&&b.email.trim().toLowerCase()===email,'ایمیل با حساب تأییدشده مطابقت ندارد. صفحه را دوباره بارگذاری کن.',400)
   const salt=a?.salt||crypto.randomUUID()
   if(a){
    const ok=await run(db,'UPDATE owner_access SET attempts=CASE WHEN last_try<? THEN 1 ELSE attempts+1 END,last_try=? WHERE uid=? AND (attempts<6 OR last_try<?)',now-900000,now,uid,now-900000)
@@ -37,6 +38,6 @@ export async function guard(req,env,uid,email,path){
  }
  if(!opened){
   must(path==='/api/me','دوباره وارد حساب شوید.',401)
-  return Response.json({locked:true,setup:!a},{headers:{'cache-control':'no-store'}})
+  return Response.json({locked:true,setup:!a,email},{headers:{'cache-control':'no-store'}})
  }
 }
