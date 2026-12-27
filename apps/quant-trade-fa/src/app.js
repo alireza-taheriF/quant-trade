@@ -1,5 +1,5 @@
 import {createElement, Menu, X, Sparkles, ShieldCheck, Wallet, CirclePlay, ChartCandlestick, Gauge, BookOpen, Target, Receipt, ChartSpline, LockKeyhole, Settings, Check, ChevronDown, Download, RefreshCw, Play, Send} from 'lucide'
-import {terms,version,plans,coins} from './terms.js'
+import {terms,version,plans,coins,frames} from './terms.js'
 import {net} from './logic.js'
 import charts from './charts.json'
 import archive from './archive.json'
@@ -11,7 +11,7 @@ const btn=(a,t,c='secondary',v='')=>'<button type="button" class="'+c+'" data-ac
 function toast(s){clearTimeout(toastTimer);$('toast').hidden=false;$('toast').textContent=s;toastTimer=setTimeout(()=>$('toast').hidden=true,5500)}
 function modal(t,s){$('title').textContent=t;$('content').innerHTML=s;$('modal').showModal();$('modal').scrollTop=0;paint()}
 async function api(path,b){
- const url=location.hostname==='quant-trade-fa.vercel.app'&&!path.startsWith('market?')?'/api/gateway?op='+encodeURIComponent(path):'/api/'+path
+ const url=location.hostname==='quant-trade-fa.vercel.app'&&!/^(market|advice)\?/.test(path)?'/api/gateway?op='+encodeURIComponent(path):'/api/'+path
  const r=await fetch(url,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{})
  const d=await r.json().catch(()=>({error:'پاسخ سرور نامعتبر است.'}))
  if(d.error||!r.ok)throw Error(d.error||'مشکلی در ارتباط با سرور رخ داد.')
@@ -49,7 +49,7 @@ function draw(){
  }).join('')
 }
 function fallback(){
- market={archive:true,candles:charts[symbol+interval]||archive[symbol],ticks:Object.fromEntries(coins.map(s=>{let a=archive[s];return [s,{p:a.at(-1)[4],change:100*(a.at(-1)[4]/a.at(-25)[4]-1),at:a.at(-1)[0]}]}))}
+ market={archive:true,candles:charts[symbol+interval]||archive[symbol],ticks:Object.fromEntries(coins.filter(s=>archive[s]).map(s=>{let a=archive[s];return [s,{p:a.at(-1)[4],change:100*(a.at(-1)[4]/a.at(-25)[4]-1),at:a.at(-1)[0]}]}))}
 }
 async function refresh(manual=false){
  const id=++seq
@@ -71,7 +71,7 @@ function teach(){
  if($('move')){let m=$('move');m.oninput=()=>$('demo').textContent=fa(m.value)+'٪ تغییر · سود خالص '+money(net(100000000,'100',String(100+(+m.value))));m.oninput()}
  paint()
 }
-const extras=[['۲ موقعیت مجازی هم‌زمان','فقط تمرین بدون پول واقعی','دفتر سود خالص و سابقه معاملات','قیمت بازار و تمرین ورود و خروج'],['۱۰ موقعیت هم‌زمان در هر حالت','خرید و فروش واقعی اسپات','محاسبه اندازه موقعیت بر اساس ریسک','مقایسه دو استراتژی در چهار بازه'],['۲۵ موقعیت هم‌زمان در هر حالت','تمام ابزارهای راهبرد','مقایسه دو مدل در ۱۴ سناریوی زمان و هزینه','یادداشت معامله و خروجی CSV']]
+const extras=[['تحلیل یک‌ساعته ربات و نمودار TradingView','۲ موقعیت مجازی هم‌زمان','فقط تمرین بدون پول واقعی','دفتر سود خالص و سابقه معاملات','قیمت بازار و تمرین ورود و خروج'],['تحلیل ربات در ۱۵ دقیقه، ۱ و ۴ ساعت با هدف و حد ضرر پیشنهادی روی ورود','۱۰ موقعیت هم‌زمان در هر حالت','خرید و فروش واقعی اسپات','محاسبه اندازه موقعیت بر اساس ریسک','مقایسه دو استراتژی در چهار بازه'],['تحلیل روزانه و تأیید روند در دو بازه','۲۵ موقعیت هم‌زمان در هر حالت','تمام ابزارهای راهبرد','مقایسه دو مدل در ۱۴ سناریوی زمان و هزینه','یادداشت معامله و خروجی CSV']]
 let annual=false
 function pricing(){
  $('period').innerHTML=btn('period','ماهانه',annual?'plain':'primary','month')+btn('period','سالانه · ۲۰٪ تخفیف',annual?'primary':'plain','year')
@@ -142,7 +142,7 @@ async function plan(id){
 function admin(){
  const waiting=user.users.filter(m=>m.status==='pending')
  modal('مدیریت سرویس',btn('shop','تعرفه و کیف پول')+'<h4>کاربران · '+fa(user.users.length)+' نفر</h4><p>'+fa(waiting.length)+' عضویت و '+fa(user.requests.length)+' پرداخت در انتظار تصمیم شما هستند. تأیید یا رد فقط از چت خصوصی ربات انجام می‌شود.</p>'+btn('sync','دریافت تصمیم‌های تلگرام')+[...waiting,...user.requests].map(i=>'<div class="item"><b>'+esc(i.name)+'</b> '+esc(i.email)+(i.reference?'<br>'+fa(i.amount)+' تومان · '+esc(i.reference):' · عضویت')+' '+btn('resend','ارسال مجدد','plain',i.request_id||i.id)+'</div>').join('')+
- '<details><summary>فهرست عضویت‌ها</summary>'+user.users.map(u=>'<p>'+esc(u.name)+' · '+({active:'تأییدشده',pending:'در انتظار',rejected:'رد شده'}[u.status])+(u.expires?' · '+day(u.expires):'')+'</p>').join('')+'</details><h4>ربات اختصاصی تأیید '+(user.configured?'· متصل':'')+'</h4><p>برای پشتیبانی کاربر /start و سپس «ارتباط مستقیم با پشتیبان» را می‌زند. برای پاسخ روی پیام شماره‌دار ربات ریپلای کن. در BotFather یک ربات اختصاصی بساز و در گفت‌وگوی خصوصی آن /start را بزن. شناسه عددی خودت را وارد کن. این ربات نباید وب‌هوک یا مصرف‌کننده دیگری داشته باشد. با ذخیره، پیام آزمایشی به همان شناسه فرستاده می‌شود.</p>'+form('config','<label>توکن ربات اختصاصی<input type="password" dir="ltr" name="token" autocomplete="new-password" '+(user.configured?'placeholder="خالی بگذار تا تغییر نکند"':'required')+'></label><label>شناسه عددی تلگرام مدیر<input name="chat" dir="ltr" inputmode="numeric"></label><label>راهنمای واریز، نام گیرنده و راه پشتیبانی<textarea name="payment" maxlength="500">'+esc(user.payment)+'</textarea></label>','ذخیره تنظیمات'))
+ '<details><summary>فهرست عضویت‌ها</summary>'+user.users.map(u=>'<p>'+esc(u.name)+' · '+({active:'تأییدشده',pending:'در انتظار',rejected:'رد شده'}[u.status])+(u.expires?' · '+plans[u.plan-1].name+' · '+day(u.expires):'')+'</p>').join('')+'</details><h4>ربات اختصاصی تأیید '+(user.configured?'· متصل':'')+'</h4><p>برای پشتیبانی کاربر /start و سپس «ارتباط مستقیم با پشتیبان» را می‌زند. برای پاسخ روی پیام شماره‌دار ربات ریپلای کن. در BotFather یک ربات اختصاصی بساز و در گفت‌وگوی خصوصی آن /start را بزن. شناسه عددی خودت را وارد کن. این ربات نباید وب‌هوک یا مصرف‌کننده دیگری داشته باشد. با ذخیره، پیام آزمایشی به همان شناسه فرستاده می‌شود.</p>'+form('config','<label>توکن ربات اختصاصی<input type="password" dir="ltr" name="token" autocomplete="new-password" '+(user.configured?'placeholder="خالی بگذار تا تغییر نکند"':'required')+'></label><label>شناسه عددی تلگرام مدیر<input name="chat" dir="ltr" inputmode="numeric"></label><label>راهنمای واریز، نام گیرنده و راه پشتیبانی<textarea name="payment" maxlength="500">'+esc(user.payment)+'</textarea></label>','ذخیره تنظیمات'))
 }
 function options(){return '<select name="symbol" dir="ltr">'+coins.slice(0,plans[user.level-1]?.n||0).map(s=>'<option>'+s+'</option>').join('')+'</select>'}
 function steps(){
@@ -203,12 +203,45 @@ function marks(){
   if($('r'+t.id))$('r'+t.id).textContent=px?'تغییر ارزش باز پیش از هزینه خروج · '+fa(+px*+e.netQty-Number(e.cost),8)+' تتر':'قیمت به‌روز در دسترس نیست'
  }
 }
+const periods={'15m':'۱۵ دقیقه','1h':'۱ ساعت','4h':'۴ ساعت','1d':'روزانه'}
+const direction={up:'صعودی',down:'نزولی',flat:'نامشخص'}
+function robot(l){
+ if(!l)return ''
+ const plan=plans[l-1]
+ return '<section class="panel robot"><div class="row"><h3>پیشنهاد ربات کوانت‌ترید</h3><span class="tag">'+plan.name+' · '+fa(plan.n)+' بازار</span></div>'+
+ '<div class="filters"><label>بازار<select id="pair" dir="ltr">'+coins.slice(0,plan.n).map(s=>'<option value="'+s+'">'+s+' / USDT</option>').join('')+'</select></label>'+
+ '<label>بازه تحلیل<select id="frame">'+plan.frames.map(i=>'<option value="'+i+'">'+periods[i]+'</option>').join('')+'</select></label>'+btn('signal','تحلیل دوباره','primary')+'</div>'+
+ '<div id="signal" aria-live="polite"></div><details><summary>ربات چطور تصمیم می‌گیرد؟</summary><p>روی ۷۰ کندل بسته، قیمت بالای EMA20 و EMA20 بالای EMA50 با RSI ساده ۱۴ دوره از ۵۰ تا زیر ۷۰، شرط بررسی ورود است. ترتیب معکوس با RSI زیر ۵۰ یعنی بررسی خروج از خرید قبلی. در بقیه حالت‌ها صبر کن. '+(l>=2?'فقط برای ورود، فاصله توقف ۱٫۵ برابر میانگین دامنه واقعی ۱۴ کندل و فاصله هدف دو برابر آن است. ':'')+(l===3?'در مدار جهت روند باید در بازه دوم هم تأیید شود. ':'')+'این تحلیل آزمایشی است. کارمزد و لغزش قیمت در سطوح لحاظ نشده‌اند. ثبت سفارش و خروج دستی است.</p></details></section>'
+}
+async function signal(){
+ const box=$('signal')
+ if(!box)return
+ const s=$('pair').value,i=$('frame').value,stamp=++signalVersion
+ box.textContent='بررسی کندل‌های بسته‌شده…'
+ try{
+  const a=await api('advice?s='+encodeURIComponent(s)+'&i='+encodeURIComponent(i))
+  if(stamp!==signalVersion||box!==$('signal'))return
+  const pair=encodeURIComponent(a.source.toUpperCase()+':'+s+'USDT')
+  const query='symbol='+pair+'&interval='+(i==='1d'?'D':frames[i])
+  const action={entry:'بررسی ورود',exit:'بررسی خروج از خرید قبلی',wait:'صبر کن'}[a.action]
+  const detail=a.confirm?' · تأیید دوم '+periods[a.confirm.i]+' ('+esc(a.confirm.source)+') '+direction[a.confirm.trend]:''
+  const f=n=>fa(n,8)
+  box.innerHTML='<div class="insight"><div><h3 class="'+(a.action==='entry'?'up':a.action==='exit'?'down':'')+'">'+action+'</h3><b dir="ltr">'+s+'/USDT · '+esc(a.source)+'</b><p>پایان کندل '+day(a.at)+' · '+f(a.price)+' تتر</p><p>روند '+direction[a.trend]+detail+'</p><p dir="ltr">EMA20 '+f(a.fast)+' · EMA50 '+f(a.slow)+' · RSI '+fa(a.rsi)+'</p>'+
+   (a.stop?'<p>حد ضرر پیشنهادی '+f(a.stop)+' · هدف '+f(a.target)+' تتر</p>':'')+
+   '<small>اعتبار تا '+day(a.until)+' · سفارش خودکار نیست</small><div class="actions"><a class="secondary" target="_blank" rel="noopener noreferrer" href="https://www.tradingview.com/chart/?'+query+'">باز کردن در TradingView ↗</a>'+
+   (a.action==='entry'&&$('estimate')?btn('useSignal','انتخاب نماد در فرم خرید','primary',s):'')+(a.action==='exit'?btn('ledger','دیدن موقعیت‌ها'):'')+'</div></div>'+
+   '<iframe title="نمودار TradingView" loading="lazy" src="https://s.tradingview.com/widgetembed/?'+query+'&amp;theme=light&amp;style=1&amp;timezone=Asia%2FTehran&amp;locale=en"></iframe>'
+  box.dataset.until=a.until
+ }catch(e){if(stamp===signalVersion)box.textContent=e.message}
+}
+let signalVersion=0
+document.addEventListener('change',e=>{if(['pair','frame'].includes(e.target.id))signal()})
 function renderDesk(){
  if(!user?.profile)return
  const p=user.profile,l=user.level
  tab='desk';$('home').hidden=true;$('desk').hidden=false
- $('desk').innerHTML='<div class="row"><div><span class="kicker">حساب '+(user.owner?'مدیر کل':'کاربری')+'</span><h2>'+esc(p.name)+'</h2></div>'+btn('exit','خروج')+'</div>'+(p.status!=='active'?'<div class="panel"><h3>'+(p.status==='pending'?'در انتظار تأیید مدیر در تلگرام':'درخواست عضویت رد شد')+'</h3><p>'+(p.notified?'درخواست ارسال شده است.':'وضعیت درخواست در سرویس ثبت شده است.')+'</p>'+btn('sync','بررسی وضعیت')+'</div>':'<p class="muted">'+(user.owner?'دسترسی کامل · مدیر کل':(l?plans[l-1].name:'پایان دسترسی')+' · اعتبار تا '+day(p.expires))+'</p><div class="actions">'+btn('paper','معامله مجازی',view==='paper'?'primary':'secondary')+btn('real','صرافی واقعی',view==='real'?'primary':'secondary')+(user.owner?btn('admin',icon('Settings')+' مدیریت')+btn('shop','تعرفه و کیف پول'):btn('plans','اشتراک'))+(l>=2?btn('risk','اندازه موقعیت')+btn('reports','آزمایش استراتژی'):'')+(l===3?btn('export',icon('Download')+' دفتر مجازی'):'')+'</div>'+(user.invoice?'<p>آخرین پرداخت · '+({paid:'تأیید شد',pending:'در انتظار بررسی مدیر',rejected:'رد شد'}[user.invoice.status])+'</p>':'')+steps()+(view==='real'?realDesk():paperDesk()))
- marks();paint()
+ $('desk').innerHTML='<div class="row"><div><span class="kicker">حساب '+(user.owner?'مدیر کل':'کاربری')+'</span><h2>'+esc(p.name)+'</h2></div>'+btn('exit','خروج')+'</div>'+(p.status!=='active'?'<div class="panel"><h3>'+(p.status==='pending'?'در انتظار تأیید مدیر در تلگرام':'درخواست عضویت رد شد')+'</h3><p>'+(p.notified?'درخواست ارسال شده است.':'وضعیت درخواست در سرویس ثبت شده است.')+'</p>'+btn('sync','بررسی وضعیت')+'</div>':'<p class="muted">'+(user.owner?'دسترسی کامل · مدیر کل':(l?plans[l-1].name+(p.expires===p.approved+72*3600000?' · آزمایشی':' · اشتراک فعال'):'پایان دسترسی')+' · اعتبار تا '+day(p.expires))+'</p><div class="actions">'+btn('paper','معامله مجازی',view==='paper'?'primary':'secondary')+btn('real','صرافی واقعی',view==='real'?'primary':'secondary')+(user.owner?btn('admin',icon('Settings')+' مدیریت')+btn('shop','تعرفه و کیف پول'):btn('plans','اشتراک'))+(l>=2?btn('risk','اندازه موقعیت')+btn('reports','آزمایش استراتژی'):'')+(l===3?btn('export',icon('Download')+' دفتر مجازی'):'')+'</div>'+(user.invoice?'<p>آخرین پرداخت · '+({paid:'تأیید شد',pending:'در انتظار بررسی مدیر',rejected:'رد شد'}[user.invoice.status])+'</p>':'')+(user.invoice?.status==='pending'?btn('sync','بررسی پرداخت'):'')+robot(l)+steps()+(view==='real'?realDesk():paperDesk()))
+ marks();paint();signal()
 }
 function risk(){
  modal('محاسبه حجم بر اساس ریسک','<label>سرمایه به تتر<input id="cap" type="number" value="1000"></label><label>درصد ریسک<input id="risk" type="number" value="1"></label><label>فاصله تا خروج فرضی به درصد<input id="stop" type="number" value="5"></label><h3 id="size"></h3><p>هزینه رفت‌وبرگشت ۰٫۳٪ فرض شده است. این ابزار سفارشی ارسال نمی‌کند.</p>')
@@ -258,6 +291,14 @@ document.addEventListener('click',async e=>{
  nav.classList.remove('show')
  if(busy)return
  try{
+  if(a==='signal')return signal()
+  if(a==='ledger')document.querySelector('#desk .layout')?.scrollIntoView()
+  if(a==='useSignal'){
+   if(Date.now()>=+$('signal').dataset.until)return signal()
+   const f=$('estimate').closest('form')
+   f.elements.symbol.value=v;estimate();f.scrollIntoView({block:'center'});f.elements.amount.focus()
+   return
+  }
   if(a==='join')await join(el.id==='join'||el.classList.contains('big'))
   if(a==='signup')await join(true)
   if(a==='shop')shop()
@@ -319,6 +360,7 @@ document.addEventListener('submit',async e=>{
   await api(op==='purchase'?'buy':op,b)
   await reload(({catalog:'قیمت‌ها و مقصد پرداخت ذخیره شد.',config:'تنظیمات ذخیره شد.',invoice:'کد برای بررسی ثبت شد.',register:'امضا و درخواست ثبت شد.'})[op]||'انجام شد.')
   if(op==='open'||op==='close')document.querySelector('.layout .panel:last-child')?.scrollIntoView({block:'center'})
+  if(op==='invoice')scrollTo(0,0)
   if(op==='register'){scrollTo(0,0);if(user.owner)admin()}
  }catch(err){
   if(['purchase','sell'].includes(op)){
@@ -334,18 +376,33 @@ fallback();draw();teach()
 load().then(()=>{if(location.hash)route()}).catch(e=>toast(e.message))
 refresh()
 setInterval(()=>{if(!document.hidden)refresh()},30000)
-let syncing=false
-setInterval(async()=>{
+let syncing=false,lastCheck=0
+function accessKey(u){
+ return [u.profile?.status,u.level,u.profile?.expires,u.invoice?.id,u.invoice?.status].join('|')
+}
+async function checkAccess(force=false){
  if(syncing||document.hidden||busy||$('modal').open||tab!=='desk'||!user?.profile)return
  const pending=user.profile.status==='pending'||user.invoice?.status==='pending'
- if(!pending)return
+ if(!force&&!pending&&Date.now()-lastCheck<30000)return
  syncing=true
+ const before=user
  try{
-  await api('sync',{})
-  if(busy||$('modal').open||tab!=='desk')return
   const next=await api('me')
-  if(busy||$('modal').open||tab!=='desk')return
-  user=next
-  if(pending&&user.profile.status!=='pending'&&user.invoice?.status!=='pending'){renderDesk();toast('وضعیت درخواست تغییر کرد.')}
- }catch{}finally{syncing=false}
-},15000)
+  if(user!==before||busy||$('modal').open||tab!=='desk')return
+  lastCheck=Date.now()
+  if(!next.profile){location.reload();return}
+  if(accessKey(next)!==accessKey(before)){
+   user=next;renderDesk()
+   toast(next.level&&next.invoice?.status==='paid'?'اشتراک '+plans[next.level-1].name+' فعال شد.':'وضعیت درخواست به‌روز شد.')
+  }
+ }catch{if(pending)toast('ارتباط با سرور برقرار نشد. بررسی دوباره خودکار است.')}finally{syncing=false}
+}
+setInterval(()=>{
+ checkAccess()
+ const box=$('signal')
+ if(tab==='desk'&&!document.hidden&&box?.dataset.until&&Date.now()>=+box.dataset.until){
+  delete box.dataset.until;signal()
+ }
+},5000)
+window.addEventListener('focus',()=>checkAccess(true))
+document.addEventListener('visibilitychange',()=>checkAccess(true))

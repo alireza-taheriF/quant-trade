@@ -11,5 +11,9 @@ export const terms=[
 ['حدود مسئولیت','تا حد مجاز قانون، مسئولیت ارائه‌دهنده بابت خسارت مستقیم اثبات‌شده به مبلغ اشتراک دریافتی در دوره مربوط محدود است و شامل عدم‌النفع، خسارت غیرمستقیم، تغییر بازار، اختلال صرافی یا تصمیم مستقل کاربر نیست. این بند مسئولیت‌های غیرقابل اسقاط قانونی را رفع نمی‌کند.'],
 ['پذیرش الکترونیکی','نام تایپ‌شده، تأیید صریح، شناسه حساب و زمان سرور به عنوان سابقه پذیرش این نسخه نگهداری می‌شوند. تغییر اساسی تعهدات مستلزم پذیرش مجدد است. نسخه قابل چاپ در اختیار کاربر قرار می‌گیرد.']
 ]
-export const plans=[{name:'دیدبان',price:25,annual:240,n:5,limit:2},{name:'راهبرد',price:65,annual:624,n:12,limit:10},{name:'مدار',price:150,annual:1440,n:20,limit:25}]
-export const coins='BTC ETH SOL BNB XRP ADA DOGE AVAX LINK DOT TRX LTC BCH AAVE NEAR SUI UNI FIL ATOM ETC'.split(' ')
+export const plans=[{name:'دیدبان',price:25,annual:240,n:5,limit:2},{name:'راهبرد',price:65,annual:624,n:12,limit:10},{name:'مدار',price:150,annual:1440,n:25,limit:25}]
+export const coins='BTC ETH SOL BNB XRP ADA DOGE AVAX LINK DOT TRX LTC BCH AAVE NEAR SUI UNI FIL ATOM ETC OP ARB INJ RENDER PEPE'.split(' ')
+export const frames={'15m':15,'1h':60,'4h':240,'1d':1440}
+plans[0].frames=['1h']
+plans[1].frames=['1h','15m','4h']
+plans[2].frames=[...plans[1].frames,'1d']

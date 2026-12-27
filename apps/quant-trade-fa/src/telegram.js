@@ -45,45 +45,73 @@ export async function sync(env){
  if(!setup)return false
  const {token,chat}=await seal(env,setup.cipher,true)
  if(setup.webhook)return true
- const updates=await tg(token,'getUpdates',{offset:setup.offset,limit:40,timeout:0,allowed_updates:['callback_query']})
+ const updates=await tg(token,'getUpdates',{offset:setup.offset,limit:40,timeout:0,allowed_updates:['message','callback_query']})
  for(const u of updates){
   await processUpdate(env,token,chat,u)
   await run(db,'UPDATE settings SET offset=MAX(offset,?) WHERE id=1',u.update_id+1)
  }
  return true
 }
+function menu(owner){
+ const url='https://quant-trade-fa.vercel.app/#'
+ return {inline_keyboard:[
+  [{text:owner?'ورود به مدیریت':'اشتراک من و تحلیل ربات',url:url+'dashboard'}],
+  [{text:'خرید و تمدید',url:url+'plans'},{text:'آموزش',url:url+'learn'}],
+  [owner?{text:'درخواست‌های باز',callback_data:'pending'}:{text:'ارتباط مستقیم با پشتیبان',callback_data:'support'}]
+ ]}
+}
 async function processUpdate(env,token,chat,u){
   const db=env.DB
   const q=u.callback_query
+  if(q?.message?.chat.type==='private'&&q.from.id===q.message.chat.id&&['support','menu','pending'].includes(q.data)){
+   const id=String(q.from.id),owner=id===chat
+   await tg(token,'answerCallbackQuery',{callback_query_id:q.id}).catch(()=>{})
+   if(q.data==='support'&&!owner){
+    await run(db,'INSERT OR REPLACE INTO support_state VALUES(?,?)',id,Date.now())
+    return tg(token,'sendMessage',{chat_id:id,text:'پیام بعدی همراه شناسه تلگرام به پشتیبان می‌رسد. رمز و کلید نفرست.',reply_markup:{inline_keyboard:[[{text:'لغو و بازگشت',callback_data:'menu'}]]}})
+   }
+   await run(db,'DELETE FROM support_state WHERE chat=?',id)
+   let text='منوی کوانت‌ترید'
+   if(owner&&q.data==='pending'){
+    const counts=await row(db,"SELECT (SELECT count(*) FROM members WHERE status='pending') AS m,(SELECT count(*) FROM invoices WHERE status='pending') AS i")
+    text='در انتظار بررسی · عضویت '+counts.m+' · پرداخت '+counts.i+'\nاز مدیریت سایت می‌توانید درخواست‌ها را دوباره به ربات بفرستید.'
+   }
+   return tg(token,'sendMessage',{chat_id:id,text,reply_markup:menu(owner)})
+  }
   if(q && q.message?.chat.type==='private' && String(q.from.id)===chat && String(q.message.chat.id)===chat && /^[yn]:[a-f0-9-]{36}$/.test(q.data)){
    const ok=q.data[0]==='y',changed=await resolve(db,q.data.slice(2),ok,Date.now())
-   const msg=changed?(ok?'تأیید شد':'رد شد'):'قبلاً بررسی شده است'
+   let msg=changed?(ok?'تأیید شد':'رد شد'):'قبلاً بررسی شده است'
+   if(ok&&changed){
+    const id=q.data.slice(2)
+    const a=await row(db,'SELECT plan,expires FROM members WHERE request_id=? OR uid=(SELECT uid FROM invoices WHERE id=?)',id,id)
+    if(a)msg+=' · '+plans[a.plan-1].name+' فعال تا '+new Date(a.expires).toLocaleString('fa-IR',{timeZone:'Asia/Tehran'})
+   }
    await tg(token,'answerCallbackQuery',{callback_query_id:q.id,text:msg}).catch(()=>{})
-   if(changed)await tg(token,'editMessageText',{chat_id:chat,message_id:q.message.message_id,text:q.message.text+'\n'+msg}).catch(()=>{})
+   if(changed)await tg(token,'editMessageText',{chat_id:chat,message_id:q.message.message_id,reply_markup:menu(true),text:q.message.text+'\n'+msg}).catch(()=>{})
   }
  const m=u.message
  if(!m||m.chat.type!=='private'||m.from?.is_bot||String(m.chat.id)!==String(m.from?.id))return
  const id=String(m.chat.id),label='ارتباط مستقیم با پشتیبان'
  const send=(text,extra={})=>tg(token,'sendMessage',{chat_id:id,text,...extra})
+ if(['/start','/menu','/cancel'].includes(m.text)){
+  await run(db,'DELETE FROM support_state WHERE chat=?',id)
+  return send('کوانت‌ترید · یک گزینه انتخاب کن.',{reply_markup:menu(id===chat)})
+ }
  if(id===chat){
   const dest=m.reply_to_message?.text?.match(/^پیام پشتیبانی #([0-9]+)\n/)
   if(dest&&m.reply_to_message?.from?.is_bot)await tg(token,'copyMessage',{chat_id:dest[1],from_chat_id:chat,message_id:m.message_id})
   return
- }
- if(m.text==='/start'||m.text==='/cancel'){
-  await run(db,'DELETE FROM support_state WHERE chat=?',id)
-  return send('برای ارسال پیام، گزینه پشتیبانی را انتخاب کن.',{reply_markup:{keyboard:[[{text:label}]],resize_keyboard:true}})
  }
  if(m.text===label||m.text==='/support'||m.text==='/start support'){
   await run(db,'INSERT OR REPLACE INTO support_state VALUES(?,?)',id,Date.now())
   return send('پیام بعدی همراه شناسه تلگرام به مدیر ارسال می‌شود. رمز و کلید خصوصی نفرست. لغو با /cancel')
  }
  const state=await row(db,'SELECT * FROM support_state WHERE chat=?',id)
- if(!state||Date.now()-state.started>900000)return send('برای ارتباط با پشتیبان /support را بزن.')
+ if(!state||Date.now()-state.started>900000)return send('برای ارتباط با پشتیبان /support را بزن.',{reply_markup:menu(false)})
  const head=await tg(token,'sendMessage',{chat_id:chat,text:'پیام پشتیبانی #'+id+'\n'+(m.from.username?'@'+m.from.username+' · ':'')+'برای پاسخ، روی همین پیام ریپلای کنید.'})
  await tg(token,'copyMessage',{chat_id:chat,from_chat_id:id,message_id:m.message_id,reply_parameters:{message_id:head.message_id}})
  await run(db,'DELETE FROM support_state WHERE chat=?',id)
- await send('پیامت به پشتیبان رسید. برای پیام دیگر /support را بزن.')
+ await send('پیامت به پشتیبان رسید. برای پیام دیگر /support را بزن.',{reply_markup:menu(false)})
 }
 const hookUrl='https://quant-trade-fa.vercel.app/api/gateway?op=telegram'
 async function hookSecret(env,token){
