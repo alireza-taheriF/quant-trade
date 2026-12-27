@@ -34,7 +34,8 @@ export async function notify(env,m,i=null){
  const setup=await row(env.DB,'SELECT cipher FROM settings WHERE id=?',1)
  if(!setup)return false
  const {token,chat}=await seal(env,setup.cipher,true),id=i?.id||m.request_id
- const detail=i?'بررسی پرداخت '+plans[i.plan-1].name+' · '+i.days+' روز'+'\n'+i.amount.toLocaleString('en-US')+' تومان\nپیگیری '+i.reference+'\nفقط پس از تطبیق با حساب بانکی تأیید کنید.':'عضویت و شروع ۷۲ ساعت آزمایشی'
+ const q=i?.payment_kind==='wallet'?await row(env.DB,'SELECT * FROM quotes WHERE id=?',i.quote):null
+ const detail=i?'بررسی پرداخت '+plans[i.plan-1].name+' · '+i.days+' روز'+'\n'+(q?q.usd+' USDT '+q.destination:i.amount.toLocaleString('en-US')+' تومان')+'\nپیگیری '+i.reference+'\nفقط پس از تطبیق با حساب یا کیف پول تأیید کنید.':'عضویت و شروع ۷۲ ساعت آزمایشی'
  await tg(token,'sendMessage',{chat_id:chat,text:detail+'\n'+m.name+'\n'+m.email+'\nشناسه '+id.slice(0,8),reply_markup:{inline_keyboard:[[{text:i?'واریز تأیید شد':'تأیید عضویت',callback_data:'y:'+id},{text:'رد درخواست',callback_data:'n:'+id}]]}})
  await run(env.DB,i?'UPDATE invoices SET notified=? WHERE id=?':'UPDATE members SET notified=? WHERE request_id=?',Date.now(),id)
  return true
@@ -43,8 +44,16 @@ export async function sync(env){
  const db=env.DB,setup=await row(db,'SELECT * FROM settings WHERE id=?',1)
  if(!setup)return false
  const {token,chat}=await seal(env,setup.cipher,true)
+ if(setup.webhook)return true
  const updates=await tg(token,'getUpdates',{offset:setup.offset,limit:40,timeout:0,allowed_updates:['callback_query']})
  for(const u of updates){
+  await processUpdate(env,token,chat,u)
+  await run(db,'UPDATE settings SET offset=MAX(offset,?) WHERE id=1',u.update_id+1)
+ }
+ return true
+}
+async function processUpdate(env,token,chat,u){
+  const db=env.DB
   const q=u.callback_query
   if(q && q.message?.chat.type==='private' && String(q.from.id)===chat && String(q.message.chat.id)===chat && /^[yn]:[a-f0-9-]{36}$/.test(q.data)){
    const ok=q.data[0]==='y',changed=await resolve(db,q.data.slice(2),ok,Date.now())
@@ -52,7 +61,55 @@ export async function sync(env){
    await tg(token,'answerCallbackQuery',{callback_query_id:q.id,text:msg}).catch(()=>{})
    if(changed)await tg(token,'editMessageText',{chat_id:chat,message_id:q.message.message_id,text:q.message.text+'\n'+msg}).catch(()=>{})
   }
-  await run(db,'UPDATE settings SET offset=MAX(offset,?) WHERE id=1',u.update_id+1)
+ const m=u.message
+ if(!m||m.chat.type!=='private'||m.from?.is_bot||String(m.chat.id)!==String(m.from?.id))return
+ const id=String(m.chat.id),label='ارتباط مستقیم با پشتیبان'
+ const send=(text,extra={})=>tg(token,'sendMessage',{chat_id:id,text,...extra})
+ if(id===chat){
+  const dest=m.reply_to_message?.text?.match(/^پیام پشتیبانی #([0-9]+)\n/)
+  if(dest&&m.reply_to_message?.from?.is_bot)await tg(token,'copyMessage',{chat_id:dest[1],from_chat_id:chat,message_id:m.message_id})
+  return
  }
- return true
+ if(m.text==='/start'||m.text==='/cancel'){
+  await run(db,'DELETE FROM support_state WHERE chat=?',id)
+  return send('برای ارسال پیام، گزینه پشتیبانی را انتخاب کن.',{reply_markup:{keyboard:[[{text:label}]],resize_keyboard:true}})
+ }
+ if(m.text===label||m.text==='/support'||m.text==='/start support'){
+  await run(db,'INSERT OR REPLACE INTO support_state VALUES(?,?)',id,Date.now())
+  return send('پیام بعدی همراه شناسه تلگرام به مدیر ارسال می‌شود. رمز و کلید خصوصی نفرست. لغو با /cancel')
+ }
+ const state=await row(db,'SELECT * FROM support_state WHERE chat=?',id)
+ if(!state||Date.now()-state.started>900000)return send('برای ارتباط با پشتیبان /support را بزن.')
+ const head=await tg(token,'sendMessage',{chat_id:chat,text:'پیام پشتیبانی #'+id+'\n'+(m.from.username?'@'+m.from.username+' · ':'')+'برای پاسخ، روی همین پیام ریپلای کنید.'})
+ await tg(token,'copyMessage',{chat_id:chat,from_chat_id:id,message_id:m.message_id,reply_parameters:{message_id:head.message_id}})
+ await run(db,'DELETE FROM support_state WHERE chat=?',id)
+ await send('پیامت به پشتیبان رسید. برای پیام دیگر /support را بزن.')
+}
+const hookUrl='https://quant-trade-fa.vercel.app/api/gateway?op=telegram'
+async function hookSecret(env,token){
+ const data=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(env.CONFIG_KEY+'-webhook-'+token))
+ return Array.from(new Uint8Array(data),n=>n.toString(16).padStart(2,'0')).join('')
+}
+export async function activate(env){
+ const s=await row(env.DB,'SELECT * FROM settings WHERE id=?',1)
+ must(s,'ابتدا ربات را تنظیم کنید.',400)
+ const {token}=await seal(env,s.cipher,true)
+ const w=await tg(token,'getWebhookInfo')
+ must(!w.url||w.url===hookUrl,'ربات وب‌هوک دیگری دارد.',409)
+ await tg(token,'setWebhook',{url:hookUrl,secret_token:await hookSecret(env,token),allowed_updates:['message','callback_query'],max_connections:1})
+ await run(env.DB,'UPDATE settings SET webhook=1 WHERE id=?',1)
+ const status=await tg(token,'getWebhookInfo')
+ return {active:status.url===hookUrl,pending:status.pending_update_count}
+}
+export async function hook(env,u,secret){
+ const s=await row(env.DB,'SELECT * FROM settings WHERE id=?',1)
+ must(s)
+ const {token,chat}=await seal(env,s.cipher,true)
+ must(secret===await hookSecret(env,token)&&Number.isSafeInteger(u.update_id))
+ const key=token.split(':')[0]+'-'+u.update_id
+ if(await row(env.DB,'SELECT id FROM tg_seen WHERE id=?',key))return {ok:true}
+ await processUpdate(env,token,chat,u)
+ await run(env.DB,'INSERT OR IGNORE INTO tg_seen VALUES(?,?)',key,Date.now())
+ await run(env.DB,'DELETE FROM tg_seen WHERE received<?',Date.now()-172800000)
+ return {ok:true}
 }

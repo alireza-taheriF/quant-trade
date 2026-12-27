@@ -9,6 +9,7 @@ export function base(){
  db.exec(read('drizzle/0000_portal.sql','utf8'))
  db.exec(read('drizzle/0001_prices.sql','utf8'))
  db.exec(read('drizzle/0002_checkout.sql','utf8'))
+ db.exec(read('drizzle/0003_desk.sql','utf8'))
  return {prepare(sql){return {bind(...args){const s=db.prepare(sql);return {first:()=>s.get(...args),all:()=>({results:s.all(...args)}),run:()=>({meta:s.run(...args)})}}}},batch(q){db.exec('BEGIN');try{let a=q.map(x=>x.run());db.exec('COMMIT');return a}catch(e){db.exec('ROLLBACK');throw e}}}
 }
 if(process.argv[1]?.endsWith('/dev.js')){

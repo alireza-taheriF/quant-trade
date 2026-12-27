@@ -11,7 +11,8 @@ const btn=(a,t,c='secondary',v='')=>'<button type="button" class="'+c+'" data-ac
 function toast(s){clearTimeout(toastTimer);$('toast').hidden=false;$('toast').textContent=s;toastTimer=setTimeout(()=>$('toast').hidden=true,5500)}
 function modal(t,s){$('title').textContent=t;$('content').innerHTML=s;$('modal').showModal();$('modal').scrollTop=0;paint()}
 async function api(path,b){
- const r=await fetch('/api/'+path,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{})
+ const url=location.hostname==='quant-trade-fa.vercel.app'&&!path.startsWith('market?')?'/api/gateway?op='+encodeURIComponent(path):'/api/'+path
+ const r=await fetch(url,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{})
  const d=await r.json().catch(()=>({error:'پاسخ سرور نامعتبر است.'}))
  if(d.error||!r.ok)throw Error(d.error||'مشکلی در ارتباط با سرور رخ داد.')
  return d
@@ -87,11 +88,27 @@ function legal(){
 }
 async function load(){
  user=await api('me')
+ if(user.prices){plans.forEach((p,i)=>{p.price=user.prices[i];p.annual=Math.round(p.price*960)/100});pricing()}
  $('login').textContent=user.profile?'حساب من':'ورود'
  $('join').textContent=user.profile?'داشبورد':'ثبت‌نام رایگان'
 }
-async function join(){
+function credentials(signup){
+ return '<label>ایمیل<input type="email" name="email" autocomplete="username" required dir="ltr"></label><label>رمز شخصی<input type="password" minlength="12" maxlength="128" dir="ltr" name="password" autocomplete="'+(signup?'new-password':'current-password')+'" required></label>'+(signup?field('تکرار رمز · حداقل ۱۲ کاراکتر','repeat','type="password" dir="ltr" minlength="12" maxlength="128"'):'')
+}
+function registerWeb(){
+ modal('درخواست عضویت',form('register',credentials(true)+field('نام و نام خانوادگی','name','maxlength="79"')+'<h4>توافق‌نامه نسخه '+version+'</h4>'+rules()+btn('print','نسخه قابل چاپ','plain')+field('امضای الکترونیکی · نام کامل خود را تکرار کن','signature')+agree('شرایط را خواندم و ارسال نام و ایمیل برای تأیید مدیر در تلگرام را می‌پذیرم.'),'امضا و ثبت درخواست')+btn('join','قبلاً ثبت‌نام کرده‌ام','plain'))
+}
+function shop(){
+ const wallet=esc(user.wallet)
+ modal('تعرفه و کیف پول',form('catalog','<p>قیمت ماهانه به دلار · سالانه با ۲۰٪ تخفیف محاسبه می‌شود. استعلام‌های قبلی تا پایان اعتبارشان حفظ می‌شوند.</p>'+plans.map((p,i)=>field(p.name+' · سالانه '+fa(p.annual)+' دلار','p'+i,'type="number" dir="ltr" min="1" max="100000" value="'+p.price+'"')).join('')+'<h4>دریافت تتر (USDT)</h4><label>شبکه<select name="network" dir="ltr">'+['TRC20','ERC20','BEP20'].map(n=>'<option '+(user.network===n?'selected':'')+'>'+n+'</option>').join('')+'</select></label><p>فقط آدرس عمومی دریافت تتر را وارد کن. شبکه را با کیف پول تطبیق بده. با خالی کردن آدرس، پرداخت رمزارزی غیرفعال می‌شود.</p><label>آدرس دریافت<input dir="ltr" name="wallet" autocomplete="off" value="'+wallet+'"></label><label>تکرار آدرس<input dir="ltr" name="confirmWallet" autocomplete="off" value="'+wallet+'"></label>'+agree('قیمت‌ها و مقصد واریز را بررسی کردم.'),'ذخیره قیمت و کیف پول'))
+}
+async function join(signup=false){
  await load()
+ if(user.direct){
+  if(signup)return registerWeb()
+  modal('ورود به حساب',form('unlock',credentials(false),'ورود به داشبورد')+btn('signup','ایجاد حساب','plain'))
+  return
+ }
  if(user.locked){
   const init=user.setup
   modal(init?'تعیین رمز شخصی':'ورود به حساب',form('unlock','<p>'+(init?'برای اولین ورود یک رمز مخصوص این سایت بساز. از رمز ChatGPT استفاده نکن.':'رمز شخصی همین سایت را وارد کن.')+'</p><label>ایمیل تأییدشده<input type="text" dir="ltr" readonly autocomplete="username" value="'+esc(user.email)+'"></label>'+field('رمز شخصی · حداقل ۱۲ کاراکتر','password','type="password" dir="ltr" minlength="12" maxlength="128"')+(init?field('تکرار رمز','repeat','type="password" dir="ltr"'):' '),init?'ذخیره رمز و ادامه':'ورود'))
@@ -115,15 +132,17 @@ async function plan(id){
   const q=await api('quote',{plan:id,days})
   if(!pending.isConnected)return
   const date=n=>new Date(n).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',dateStyle:'medium',timeStyle:'short'})
-  const total='<div class="bill"><h3>'+fa(usd)+' دلار · '+fa(days)+' روز</h3><p>'+(q.live?'نرخ لحظه‌ای دلار آزاد':'آخرین نرخ منتشرشده، غیرلحظه‌ای')+' · '+fa(q.rate)+' تومان</p><small>شبکه طلا و ارز (TGJU) · '+date(q.published)+' به وقت تهران</small><h2>'+fa(q.amount)+' تومان</h2>اعتبار مبلغ تا '+date(q.expires)+'</div>'
-  const pay=user.owner?'<p>پیش‌نمایش پرداخت · حساب شما نیاز به خرید ندارد.</p>':user.payment?'<p class="notice">'+esc(user.payment)+'</p><p>پیش از پایان مهلت، مبلغ بالا را واریز و کد را ثبت کن. اگر زمان تمام شد و پرداخت کرده‌ای، دوباره واریز نکن و با پشتیبانی تماس بگیر.</p>'+form('invoice','<input type="hidden" name="plan" value="'+id+'"><input type="hidden" name="quote" value="'+q.id+'">'+field('کد پیگیری واریز','ref','dir="ltr" maxlength="64"'),'ارسال برای تأیید تلگرام'):'<p>روش واریز هنوز تنظیم نشده است. پرداخت نکن.</p>'
-  modal(title,total+pay+btn('plan','دریافت نرخ تازه','plain',id))
+  const total='<div class="bill"><h3>'+fa(q.usd)+' دلار · '+fa(days)+' روز</h3>'+(q.rate?'<p>'+(q.live?'نرخ لحظه‌ای دلار آزاد':'آخرین نرخ منتشرشده، غیرلحظه‌ای')+' · '+fa(q.rate)+' تومان</p><small>شبکه طلا و ارز · '+date(q.published)+' به وقت تهران</small><h2>'+fa(q.amount)+' تومان</h2>':'<p>نرخ دلار در دسترس نیست. پرداخت تومانی غیرفعال است.</p>')+'اعتبار مبلغ تا '+date(q.expires)+'</div>'
+  const bank=q.rate&&user.payment
+  const destination=q.wallet?'<div class="notice">واریز دقیق <b dir="ltr">'+q.usd+' USDT</b> فقط روی شبکه <b>'+esc(q.network)+'</b><input dir="ltr" readonly id="address" value="'+esc(q.wallet)+'">'+btn('copy','کپی آدرس')+'<p>کارمزد شبکه جداست. انتقال به آدرس یا شبکه اشتباه قابل بازگشت نیست.</p></div>':''
+  const pay=user.owner?'<p>پیش‌نمایش پرداخت · حساب شما نیاز به خرید ندارد.</p>':(bank||q.wallet)?'<p>فقط یک روش پرداخت را انتخاب کن. اگر قبلاً پرداخت کرده‌ای دوباره واریز نکن.</p>'+form('invoice','<input type="hidden" name="plan" value="'+id+'"><input type="hidden" name="quote" value="'+q.id+'"><label>روش پرداخت<select name="kind">'+(bank?'<option value="bank">واریز تومانی</option>':'')+(q.wallet?'<option value="wallet">انتقال تتر</option>':'')+'</select></label>'+field('کد پیگیری بانکی یا شناسه تراکنش تتر (TXID)','ref','dir="ltr" maxlength="128"'),'ارسال برای تأیید تلگرام'):'<p>فعلاً واریز نکن.</p>'
+  modal(title,total+(bank?'<p class="notice">'+esc(user.payment)+'</p>':'')+destination+pay+btn('plan','دریافت نرخ تازه','plain',id))
  }catch(err){if(pending.isConnected)modal(title,'<p>'+esc(err.message)+'</p>'+btn('plan','دریافت دوباره نرخ','secondary',id))}
 }
 function admin(){
  const waiting=user.users.filter(m=>m.status==='pending')
- modal('مدیریت سرویس','<h4>کاربران · '+fa(user.users.length)+' نفر</h4><p>'+fa(waiting.length)+' عضویت و '+fa(user.requests.length)+' پرداخت در انتظار تصمیم شما هستند. تأیید یا رد فقط از چت خصوصی ربات انجام می‌شود.</p>'+btn('sync','دریافت تصمیم‌های تلگرام')+[...waiting,...user.requests].map(i=>'<div class="item"><b>'+esc(i.name)+'</b> '+esc(i.email)+(i.reference?'<br>'+fa(i.amount)+' تومان · '+esc(i.reference):' · عضویت')+' '+btn('resend','ارسال مجدد','plain',i.request_id||i.id)+'</div>').join('')+
- '<details><summary>فهرست عضویت‌ها</summary>'+user.users.map(u=>'<p>'+esc(u.name)+' · '+({active:'تأییدشده',pending:'در انتظار',rejected:'رد شده'}[u.status])+(u.expires?' · '+day(u.expires):'')+'</p>').join('')+'</details><h4>ربات اختصاصی تأیید '+(user.configured?'· متصل':'')+'</h4><p>تا وقتی داشبورد شما یا صفحه انتظار کاربر باز است، پاسخ‌ها هر ۱۵ ثانیه بررسی می‌شوند. تلگرام پاسخ‌های تحویل‌نشده را حداکثر ۲۴ ساعت نگه می‌دارد. در BotFather یک ربات اختصاصی بساز و در گفت‌وگوی خصوصی آن /start را بزن. شناسه عددی خودت را وارد کن. این ربات نباید وب‌هوک یا مصرف‌کننده دیگری داشته باشد. با ذخیره، پیام آزمایشی به همان شناسه فرستاده می‌شود.</p>'+form('config','<label>توکن ربات اختصاصی<input type="password" dir="ltr" name="token" autocomplete="new-password" '+(user.configured?'placeholder="خالی بگذار تا تغییر نکند"':'required')+'></label><label>شناسه عددی تلگرام مدیر<input name="chat" dir="ltr" inputmode="numeric"></label><label>راهنمای واریز، نام گیرنده و راه پشتیبانی<textarea name="payment" maxlength="500">'+esc(user.payment)+'</textarea></label>','ذخیره تنظیمات'))
+ modal('مدیریت سرویس',btn('shop','تعرفه و کیف پول')+'<h4>کاربران · '+fa(user.users.length)+' نفر</h4><p>'+fa(waiting.length)+' عضویت و '+fa(user.requests.length)+' پرداخت در انتظار تصمیم شما هستند. تأیید یا رد فقط از چت خصوصی ربات انجام می‌شود.</p>'+btn('sync','دریافت تصمیم‌های تلگرام')+[...waiting,...user.requests].map(i=>'<div class="item"><b>'+esc(i.name)+'</b> '+esc(i.email)+(i.reference?'<br>'+fa(i.amount)+' تومان · '+esc(i.reference):' · عضویت')+' '+btn('resend','ارسال مجدد','plain',i.request_id||i.id)+'</div>').join('')+
+ '<details><summary>فهرست عضویت‌ها</summary>'+user.users.map(u=>'<p>'+esc(u.name)+' · '+({active:'تأییدشده',pending:'در انتظار',rejected:'رد شده'}[u.status])+(u.expires?' · '+day(u.expires):'')+'</p>').join('')+'</details><h4>ربات اختصاصی تأیید '+(user.configured?'· متصل':'')+'</h4><p>برای پشتیبانی کاربر /start و سپس «ارتباط مستقیم با پشتیبان» را می‌زند. برای پاسخ روی پیام شماره‌دار ربات ریپلای کن. در BotFather یک ربات اختصاصی بساز و در گفت‌وگوی خصوصی آن /start را بزن. شناسه عددی خودت را وارد کن. این ربات نباید وب‌هوک یا مصرف‌کننده دیگری داشته باشد. با ذخیره، پیام آزمایشی به همان شناسه فرستاده می‌شود.</p>'+form('config','<label>توکن ربات اختصاصی<input type="password" dir="ltr" name="token" autocomplete="new-password" '+(user.configured?'placeholder="خالی بگذار تا تغییر نکند"':'required')+'></label><label>شناسه عددی تلگرام مدیر<input name="chat" dir="ltr" inputmode="numeric"></label><label>راهنمای واریز، نام گیرنده و راه پشتیبانی<textarea name="payment" maxlength="500">'+esc(user.payment)+'</textarea></label>','ذخیره تنظیمات'))
 }
 function options(){return '<select name="symbol" dir="ltr">'+coins.slice(0,plans[user.level-1]?.n||0).map(s=>'<option>'+s+'</option>').join('')+'</select>'}
 function steps(){
@@ -188,7 +207,7 @@ function renderDesk(){
  if(!user?.profile)return
  const p=user.profile,l=user.level
  tab='desk';$('home').hidden=true;$('desk').hidden=false
- $('desk').innerHTML='<div class="row"><div><span class="kicker">حساب '+(user.owner?'مدیر کل':'کاربری')+'</span><h2>'+esc(p.name)+'</h2></div>'+btn('exit','خروج')+'</div>'+(p.status!=='active'?'<div class="panel"><h3>'+(p.status==='pending'?'در انتظار تأیید مدیر در تلگرام':'درخواست عضویت رد شد')+'</h3><p>'+(p.notified?'درخواست ارسال شده است.':'وضعیت درخواست در سرویس ثبت شده است.')+'</p>'+btn('sync','بررسی وضعیت')+'</div>':'<p class="muted">'+(user.owner?'دسترسی کامل · مدیر کل':(l?plans[l-1].name:'پایان دسترسی')+' · اعتبار تا '+day(p.expires))+'</p><div class="actions">'+btn('paper','معامله مجازی',view==='paper'?'primary':'secondary')+btn('real','صرافی واقعی',view==='real'?'primary':'secondary')+(user.owner?btn('admin',icon('Settings')+' مدیریت'):btn('plans','اشتراک'))+(l>=2?btn('risk','اندازه موقعیت')+btn('reports','آزمایش استراتژی'):'')+(l===3?btn('export',icon('Download')+' دفتر مجازی'):'')+'</div>'+(user.invoice?'<p>آخرین پرداخت · '+({paid:'تأیید شد',pending:'در انتظار بررسی مدیر',rejected:'رد شد'}[user.invoice.status])+'</p>':'')+steps()+(view==='real'?realDesk():paperDesk()))
+ $('desk').innerHTML='<div class="row"><div><span class="kicker">حساب '+(user.owner?'مدیر کل':'کاربری')+'</span><h2>'+esc(p.name)+'</h2></div>'+btn('exit','خروج')+'</div>'+(p.status!=='active'?'<div class="panel"><h3>'+(p.status==='pending'?'در انتظار تأیید مدیر در تلگرام':'درخواست عضویت رد شد')+'</h3><p>'+(p.notified?'درخواست ارسال شده است.':'وضعیت درخواست در سرویس ثبت شده است.')+'</p>'+btn('sync','بررسی وضعیت')+'</div>':'<p class="muted">'+(user.owner?'دسترسی کامل · مدیر کل':(l?plans[l-1].name:'پایان دسترسی')+' · اعتبار تا '+day(p.expires))+'</p><div class="actions">'+btn('paper','معامله مجازی',view==='paper'?'primary':'secondary')+btn('real','صرافی واقعی',view==='real'?'primary':'secondary')+(user.owner?btn('admin',icon('Settings')+' مدیریت')+btn('shop','تعرفه و کیف پول'):btn('plans','اشتراک'))+(l>=2?btn('risk','اندازه موقعیت')+btn('reports','آزمایش استراتژی'):'')+(l===3?btn('export',icon('Download')+' دفتر مجازی'):'')+'</div>'+(user.invoice?'<p>آخرین پرداخت · '+({paid:'تأیید شد',pending:'در انتظار بررسی مدیر',rejected:'رد شد'}[user.invoice.status])+'</p>':'')+steps()+(view==='real'?realDesk():paperDesk()))
  marks();paint()
 }
 function risk(){
@@ -211,7 +230,7 @@ function home(id){
 }
 function route(){
  const id=location.hash.slice(1)
- if(['dashboard','register'].includes(id))join().catch(e=>toast(e.message))
+ if(['dashboard','register'].includes(id))join(id==='register').catch(e=>toast(e.message))
  else home(id)
 }
 async function reload(message){
@@ -239,7 +258,10 @@ document.addEventListener('click',async e=>{
  nav.classList.remove('show')
  if(busy)return
  try{
-  if(a==='join')await join()
+  if(a==='join')await join(el.id==='join'||el.classList.contains('big'))
+  if(a==='signup')await join(true)
+  if(a==='shop')shop()
+  if(a==='copy'){await navigator.clipboard.writeText($('address').value);el.textContent='کپی شد'}
   if(a==='dismiss')$('modal').close()
   if(a==='terms')legal()
   if(a==='print')window.print()
@@ -250,7 +272,7 @@ document.addEventListener('click',async e=>{
   if(a==='period'){annual=v==='year';pricing()}
   if(a==='plan')await plan(+v)
   if(a==='plans'){$('modal').close();location.hash='plans'}
-  if(a==='exit'){if(user.owner)await api('logout',{});window.open('/signout-with-chatgpt?returnTo=%2F','_top')}
+  if(a==='exit'){if(location.hostname==='quant-trade-fa.vercel.app'){await api('logout',{});location.replace('/')}else{if(user.owner)await api('logout',{});window.open('/signout-with-chatgpt?returnTo=%2F','_top')}}
   if(a==='admin'){await load();admin()}
   if(a==='paper'||a==='real'){
    if(a==='real'&&user.level<2&&!user.connected&&!user.positions.length)return modal('معامله واقعی','<p>برای اتصال صرافی، راهبرد یا مدار را انتخاب کن.</p>'+btn('plans','مقایسه اشتراک‌ها'))
@@ -287,14 +309,15 @@ document.addEventListener('submit',async e=>{
  button.disabled=true;busy=true
  const error=f.querySelector('[role=alert]');error.textContent=''
  try{
-  if(op==='unlock'){await api('unlock',{...b,email:user.email});$('modal').close();$('content').replaceChildren();await join();return}
+  if(op==='unlock'){await api('unlock',user.direct?b:{...b,email:user.email});$('modal').close();$('content').replaceChildren();await join();return}
   if(op==='register'){b.accept=!!b.accept;b.version=version}
+  if(op==='catalog')b.prices=[+b.p0,+b.p1,+b.p2]
   if(op==='invoice')b.plan=+b.plan
   if(op==='connect')b.consent=!!b.accept
   if('amount' in b)b.amount=+b.amount
   if(op==='purchase'||op==='sell')b.confirm=!!b.accept
   await api(op==='purchase'?'buy':op,b)
-  await reload(({config:'تنظیمات ذخیره شد.',invoice:'کد برای بررسی ثبت شد.',register:'امضا و درخواست ثبت شد.'})[op]||'انجام شد.')
+  await reload(({catalog:'قیمت‌ها و مقصد پرداخت ذخیره شد.',config:'تنظیمات ذخیره شد.',invoice:'کد برای بررسی ثبت شد.',register:'امضا و درخواست ثبت شد.'})[op]||'انجام شد.')
   if(op==='open'||op==='close')document.querySelector('.layout .panel:last-child')?.scrollIntoView({block:'center'})
   if(op==='register'){scrollTo(0,0);if(user.owner)admin()}
  }catch(err){
@@ -315,7 +338,7 @@ let syncing=false
 setInterval(async()=>{
  if(syncing||document.hidden||busy||$('modal').open||tab!=='desk'||!user?.profile)return
  const pending=user.profile.status==='pending'||user.invoice?.status==='pending'
- if(!pending&&!(user.owner&&user.configured))return
+ if(!pending)return
  syncing=true
  try{
   await api('sync',{})

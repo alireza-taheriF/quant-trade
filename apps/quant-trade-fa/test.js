@@ -216,3 +216,42 @@ test('unavailable or outdated FX data cannot produce an invoice',async()=>{
   await ask('alice','quote',{plan:1,days:30},503)
  }finally{globalThis.fetch=original}
 })
+async function bridge(op,body={},session='',secret,expected=200){
+ const req=new Request(origin+'/api/gateway',{method:'POST',headers:{'x-qt-server':'1','content-type':'application/json'},body:JSON.stringify({op,body,session,secret})})
+ const r=await worker.fetch(req,env);const data=await r.json();assert.equal(r.status,expected,op+' '+data.error);return data
+}
+test('direct owner login, manager catalog and member isolation',async()=>{
+ const guest=await bridge('me');assert.ok(guest.direct&&!guest.email)
+ const {session}=await bridge('unlock',{email:env.OWNER_EMAIL,password:'example-password-123'})
+ assert.equal((await bridge('me',{},session)).owner,true)
+ const wallet='0x'+'b'.repeat(40),changes={prices:[31,66,100],wallet,confirmWallet:wallet,network:'ERC20'}
+ await bridge('catalog',changes,session)
+ assert.deepEqual((await bridge('me')).prices,changes.prices)
+ const q=await bridge('quote',{plan:2,days:365},session)
+ assert.equal(q.usd,633.6);assert.equal(q.wallet,wallet)
+ await bridge('catalog',{...changes,network:'TRC20'},session,null,400)
+ const creds={...account,email:'new@example.test',password:'example-password-123',repeat:'example-password-123'}
+ await bridge('register',{...creds,email:env.OWNER_EMAIL},'',null,400)
+ const member=await bridge('register',creds)
+ assert.equal((await bridge('me',{},member.session)).profile.status,'pending')
+ await bridge('catalog',changes,member.session,null,403)
+ await bridge('logout',{},session)
+ assert.ok((await bridge('me',{},session)).locked)
+})
+test('authenticated support webhook, private routing, replay suppression',async()=>{
+ let secret;const sent=[],old=globalThis.fetch
+ try{
+ globalThis.fetch=async(url,opt)=>{
+ const b=JSON.parse(opt.body);if(b.secret_token)secret=b.secret_token
+ if(url.endsWith('copyMessage'))sent.push(b.chat_id)
+ return Response.json({ok:true,result:{message_id:11}})
+ }
+ await bridge('install-bot')
+ const message=(id,text)=>({update_id:id,message:{text,from:{id:4444},chat:{id:4444,type:'private'},message_id:id}})
+ await bridge('telegram',message(8,'/support'),'','bad',403)
+ await bridge('telegram',message(8,'/support'),'',secret)
+ await bridge('telegram',message(9,'help'),'',secret)
+ await bridge('telegram',message(9,'help'),'',secret)
+ assert.deepEqual(sent,['12345'])
+ }finally{globalThis.fetch=old}
+})
