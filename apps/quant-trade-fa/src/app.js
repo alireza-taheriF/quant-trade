@@ -1,0 +1,328 @@
+import {createElement, Menu, X, Sparkles, ShieldCheck, Wallet, CirclePlay, ChartCandlestick, Gauge, BookOpen, Target, Receipt, ChartSpline, LockKeyhole, Settings, Check, ChevronDown, Download, RefreshCw, Play, Send} from 'lucide'
+import {terms,version,plans,coins} from './terms.js'
+import {net} from './logic.js'
+import charts from './charts.json'
+import archive from './archive.json'
+const icons={Menu,X,Sparkles,ShieldCheck,Wallet,CirclePlay,ChartCandlestick,Gauge,BookOpen,Target,Receipt,ChartSpline,LockKeyhole,Settings,Check,ChevronDown,Download,RefreshCw,Play,Send}
+const $=id=>document.getElementById(id),esc=v=>String(v??'').replace(/[<>"'&]/g,c=>'&#'+c.charCodeAt(0)+';'),fa=(n,k=2)=>(+n).toLocaleString('fa-IR',{maximumFractionDigits:k}),en=n=>(+n).toLocaleString('en-US',{maximumFractionDigits:+n<1?8:2}),day=n=>new Date(n).toLocaleString('fa-IR',{dateStyle:'medium',timeStyle:'short'}),money=n=>fa(n/1e6,6)+' تتر',color=n=>n>=0?'up':'down',pct=n=>(n>0?'+':'')+(+n).toFixed(2)+'%'
+const icon=n=>'<i data-i="'+n+'"></i>',paint=()=>document.querySelectorAll('[data-i]').forEach(x=>x.replaceWith(createElement(icons[x.dataset.i])))
+let user, market, candle=true,symbol='BTC',interval='1h',lesson=0,toastTimer,view='paper',seq=0,tab='home'
+const btn=(a,t,c='secondary',v='')=>'<button type="button" class="'+c+'" data-act="'+a+'" data-val="'+esc(v)+'">'+t+'</button>'
+function toast(s){clearTimeout(toastTimer);$('toast').hidden=false;$('toast').textContent=s;toastTimer=setTimeout(()=>$('toast').hidden=true,5500)}
+function modal(t,s){$('title').textContent=t;$('content').innerHTML=s;$('modal').showModal();$('modal').scrollTop=0;paint()}
+async function api(path,b){
+ const r=await fetch('/api/'+path,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{})
+ const d=await r.json().catch(()=>({error:'پاسخ سرور نامعتبر است.'}))
+ if(d.error||!r.ok)throw Error(d.error||'مشکلی در ارتباط با سرور رخ داد.')
+ return d
+}
+const names=['بیت‌کوین','اتریوم','سولانا','بایننس کوین','ریپل'],logos=['₿','♦','≋','❖','✕'],colors=['#fa941c','#6377f6','linear-gradient(135deg,#26efb3,#994bfb)','#eab321','#303447']
+function token(s){const i=coins.indexOf(s);return '<span class="token" style="--color:'+(colors[i]||'#7356d1')+'">'+(logos[i]||s[0])+'</span>'}
+function line(values,w,h){
+ let min=Math.min(...values),max=Math.max(...values)
+ return values.map((n,i)=>[i*w/(values.length-1),h-(n-min)/(max-min||1)*h])
+}
+function draw(){
+ const t=market.ticks[symbol],a=market.candles
+ $('asset').innerHTML=token(symbol)+'<div><b>'+symbol+' / USDT</b><small>'+names[coins.indexOf(symbol)]+'</small></div>'
+ $('price').textContent=en(t.p)
+ $('change').textContent=pct(t.change);$('change').className=color(t.change)
+ $('feed').innerHTML=market.archive?'آرشیو · '+new Date(t.at).toLocaleDateString('fa-IR'):'<span class="up">●</span> '+market.source+' · نقدی'
+ let hi=Math.max(...a.map(v=>+v[2])),lo=Math.min(...a.map(v=>+v[3])),scale=v=>10+168*(hi-v)/(hi-lo||1),X=i=>i*421/(a.length-1)+3,pts=a.map((r,i)=>[X(i),scale(+r[4])]),str=pts.map(p=>p.join(',')).join(' '),end=pts.at(-1),vmax=Math.max(...a.map(x=>+x[5]))
+ let html='<svg viewBox="0 0 500 233"><defs><linearGradient id="lg" x2="0" y2="1"><stop stop-color="#26cca0" stop-opacity=".48"/><stop offset="1" stop-color="#106550" stop-opacity="0"/></linearGradient></defs>'
+ for(let i=0;i<5;i++){
+  const y=10+i*42,x=4+104*i,stamp=new Date(a[Math.floor(i*(a.length-1)/4)][0])
+  html+='<path d="M2 '+y+'H426 M'+x+' 10V197" stroke="#b7ddd7" opacity=".12" stroke-dasharray="4 4"/><text x="498" y="'+(y+3)+'" text-anchor="end">'+en(hi-(hi-lo)*i/4)+'</text><text x="'+x+'" y="226" text-anchor="'+(i?'middle':'start')+'">'+(interval==='15m'?stamp.toISOString().slice(11,16):stamp.toISOString().slice(5,10))+'</text>'
+ }
+ if(!candle)html+='<polygon points="3,198 '+str+' 424,198" fill="url(#lg)"/><polyline points="'+str+'" stroke="#64e6bb" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none" style="filter:drop-shadow(0 0 5px #51bd9880)"/><circle cx="424" cy="'+end[1]+'" r="9" fill="#6affc750"/><circle cx="424" cy="'+end[1]+'" r="4" fill="#abffe1"/>'
+ a.forEach((v,i)=>{
+ const x=X(i),c=+v[4]>=+v[1]?'#47dbb0':'#ff829a',y=scale(v[1]),z=scale(v[4])
+ if(candle)html+='<path stroke="'+c+'" d="M'+x+' '+scale(v[2])+'V'+scale(v[3])+'"/><rect x="'+(x-1.6)+'" y="'+Math.min(y,z)+'" width="3.2" height="'+Math.max(1,Math.abs(y-z))+'" fill="'+c+'"/>'
+ html+='<path stroke="'+c+'" stroke-width="3" opacity=".42" d="M'+x+' 201v-'+(+v[5]/vmax*31)+'"/><rect x="'+(x-2.6)+'" width="5.2" height="205" fill="transparent"><title>'+new Date(v[0]).toLocaleString('fa-IR')+' · '+en(v[4])+' USDT</title></rect>'
+ })
+ $('graph').innerHTML=html+'</svg>'
+ $('intervals').innerHTML=['15m','1h','4h','1d'].map((k,i)=>btn('interval',['۱۵ دقیقه','۱ ساعت','۴ ساعت','۱ روز'][i],k===interval?'chosen':'',k)).join('')
+ $('coins').innerHTML=coins.slice(0,5).map(s=>{
+ let q=market.ticks[s];if(!q)return '';let points=line(archive[s].slice(-30).map(v=>v[4]),55,23)
+ return btn('symbol',token(s)+'<div><strong>'+s+'</strong><small>$'+en(q.p)+'</small></div>'+(market.archive?'<svg viewBox="-1 -2 58 27"><polyline points="'+points.map(p=>p.join(',')).join(' ')+'" fill="none" stroke="'+(q.change>=0?'#56e5b3':'#ff829a')+'" stroke-width="2"/></svg>':'')+'<span class="'+color(q.change)+'">'+pct(q.change)+'</span>','ticker',s)
+ }).join('')
+}
+function fallback(){
+ market={archive:true,candles:charts[symbol+interval]||archive[symbol],ticks:Object.fromEntries(coins.map(s=>{let a=archive[s];return [s,{p:a.at(-1)[4],change:100*(a.at(-1)[4]/a.at(-25)[4]-1),at:a.at(-1)[0]}]}))}
+}
+async function refresh(manual=false){
+ const id=++seq
+ try{let x=await api('market?s='+symbol+'&i='+interval);if(id!==seq)return;market=x}
+ catch{if(id!==seq)return;fallback();if(manual)toast('قیمت به‌روز در دسترس نیست. آرشیو بازار نمایش داده می‌شود.')}
+ draw();if(tab==='desk')marks()
+}
+const lessons=[
+ ['آشنایی با بازار','ChartCandlestick','جفت‌ارز را چطور بخوانیم؟','در BTC/USDT قیمت نشان می‌دهد برای یک بیت‌کوین چند تتر لازم است. هر شمع چهار قیمت آغاز، بیشینه، کمینه و پایان را نشان می‌دهد. نماد را از ردیف بازار انتخاب کن و با دکمه نمودار، نمایش شمعی را امتحان کن.'],
+ ['مدیریت ریسک','ShieldCheck','اول اندازه معامله را تعیین کن','اگر سرمایه‌ات ۱٬۰۰۰ تتر و ریسک قابل‌قبول ۱٪ باشد، بودجه زیان تو ۱۰ تتر است. با فاصله ۵٪ تا خروج فرضی و حدود ۰٫۳٪ هزینه، اندازه موقعیت تقریبی ۱۸۹ تتر است. این محاسبه سفارش حد ضرر نمی‌گذارد.'],
+ ['تمرین ورود و خروج','Target','یک معامله آزمایشی بساز','بعد از تأیید عضویت وارد داشبورد شو. معامله مجازی را انتخاب کن، نماد و مبلغ را مشخص کن و خرید را بزن. برای فروش کل مقدار باقی‌مانده، در موقعیت‌های باز دکمه بستن را بزن. پیش از ورود به بازار واقعی همین مراحل را تمرین کن.'],
+ ['محاسبه سود خالص','Receipt','هزینه‌ها چه اثری دارند؟','اگر ۱۰۰ تتر خرید کنی و قیمت ۵٪ رشد کند، ارزش فروش ۱۰۵ تتر می‌شود. مجموع هزینه دو طرف ۰٫۳۰۷۵ تتر و سود خالص ۴٫۶۹۲۵ تتر است. تغییر قیمت را در مثال زیر امتحان کن.'],
+ ['بررسی استراتژی','Gauge','فقط نرخ برد را نبین','ممکن است ده برد کوچک با یک زیان بزرگ از بین بروند. افت سرمایه، سود خالص و تعداد دوره‌های مستقل را کنار نرخ برد ببین. در آزمایش تاریخی پروژه با تأخیر دو ساعت، نرخ برد پنج‌ارزی به حدود ۶۹٪ رسید. این عدد پیش‌بینی آینده نیست.']
+]
+function teach(){
+ $('lessons').innerHTML=lessons.map(([a,i],k)=>btn('lesson',icon(i)+a,'lesson '+(lesson===k?'current':''),k)).join('')
+ const [,i,h,p]=lessons[lesson]
+ $('class').innerHTML='<span class="kicker">درس '+fa(lesson+1)+' از ۵</span><h3>'+h+'</h3><p>'+p+'</p>'+(lesson===3?'<label>تغییر قیمت <input type="range" min="-20" max="20" value="5" id="move" dir="ltr"></label><p id="demo"></p>':'')+btn(lesson===4?'join':'lesson',lesson===4?'شروع دوره آزمایشی':'درس بعدی','secondary',lesson+1)
+ if($('move')){let m=$('move');m.oninput=()=>$('demo').textContent=fa(m.value)+'٪ تغییر · سود خالص '+money(net(100000000,'100',String(100+(+m.value))));m.oninput()}
+ paint()
+}
+const extras=[['۲ موقعیت مجازی هم‌زمان','فقط تمرین بدون پول واقعی','دفتر سود خالص و سابقه معاملات','قیمت بازار و تمرین ورود و خروج'],['۱۰ موقعیت هم‌زمان در هر حالت','خرید و فروش واقعی اسپات','محاسبه اندازه موقعیت بر اساس ریسک','مقایسه دو استراتژی در چهار بازه'],['۲۵ موقعیت هم‌زمان در هر حالت','تمام ابزارهای راهبرد','مقایسه دو مدل در ۱۴ سناریوی زمان و هزینه','یادداشت معامله و خروجی CSV']]
+let annual=false
+function pricing(){
+ $('period').innerHTML=btn('period','ماهانه',annual?'plain':'primary','month')+btn('period','سالانه · ۲۰٪ تخفیف',annual?'primary':'plain','year')
+ $('prices').innerHTML=plans.map((p,k)=>'<div class="card '+(k===1?'mid':'')+'"><div class="row"><h3>'+p.name+'</h3>'+(k===1?'<span class="tag">دوره رایگان</span>':'')+'</div><p><strong>'+fa(annual?p.annual:p.price)+'</strong> دلار</p><span class="muted">'+(annual?'۳۶۵ روز · ماهی '+fa(p.annual/12)+' دلار':'برای ۳۰ روز')+'</span><ul><li>'+fa(p.n)+' بازار نقدی</li>'+extras[k].map(a=>'<li>'+a+'</li>').join('')+'</ul>'+btn('plan','انتخاب '+p.name,k===1?'primary':'secondary',k+1)+'</div>').join('')
+}
+pricing()
+const field=(label,name,opts='')=>'<label>'+label+'<input autocomplete="off" name="'+name+'" '+opts+' required></label>'
+const form=(op,fields,title)=>'<form data-op="'+op+'">'+fields+'<div class="error" role="alert"></div><button class="primary">'+title+'</button></form>'
+const agree=t=>'<label class="agree"><input type="checkbox" name="accept" required>'+t+'</label>'
+const rules=(data=terms)=>'<div class="rules">'+data.map(([h,p])=>'<h4>'+esc(h)+'</h4><p>'+esc(p)+'</p>').join('')+'</div>'
+function legal(){
+ const p=user?.profile
+ modal('سیاست‌ها و توافق‌نامه',rules(p?JSON.parse(p.agreement):terms)+(p?'<p>امضا · '+esc(p.signature)+' · '+day(p.signed)+' · نسخه '+p.version+'</p>':'')+btn('print','چاپ یا ذخیره PDF'))
+}
+async function load(){
+ user=await api('me')
+ $('login').textContent=user.profile?'حساب من':'ورود'
+ $('join').textContent=user.profile?'داشبورد':'ثبت‌نام رایگان'
+}
+async function join(){
+ await load()
+ if(user.locked){
+  const init=user.setup
+  modal(init?'تعیین رمز شخصی':'ورود به حساب',form('unlock','<p>ایمیل حساب تأییدشده و رمز شخصی این سایت را وارد کن. این رمز باید با رمز حساب ChatGPT متفاوت باشد.</p>'+field('ایمیل','email','type="email" dir="ltr"')+field('رمز شخصی · حداقل ۱۲ کاراکتر','password','type="password" dir="ltr" minlength="12" maxlength="128"')+(init?field('تکرار رمز','repeat','type="password" dir="ltr"'):' '),init?'ذخیره رمز و ادامه':'ورود'))
+  return
+ }
+ if(user.guest){modal('ورود به کوانت‌ترید','<p>با حساب خود وارد شو تا مشخصات عضویت و امضا ثبت شود.</p><a class="primary" target="_top" href="/signin-with-chatgpt?returnTo=%2F%23register">ورود با ChatGPT</a>');return}
+ if(user.profile){history.replaceState(null,'','#dashboard');renderDesk();scrollTo(0,0);return}
+ modal('درخواست عضویت','<p>'+esc(user.email)+' · '+(user.admin?'تکمیل مشخصات':'فعال‌سازی پس از تأیید مدیر در تلگرام')+'</p>'+
+ form('register',field('نام و نام خانوادگی','name','maxlength="79"')+'<h4>توافق‌نامه نسخه '+version+'</h4>'+rules()+btn('print','نسخه قابل چاپ','plain')+field('امضای الکترونیکی · نام کاملت را دوباره بنویس','signature')+agree('همه بندها را خواندم و می‌پذیرم. ارسال مشخصاتم به مدیر در تلگرام را تأیید می‌کنم.'),'امضا و ثبت درخواست'))
+}
+async function plan(id){
+ const p=plans[id-1]
+ if(!user?.profile||user.profile.status!=='active')return join()
+ const title='اشتراک '+p.name
+ if(!user.owner&&user.invoice?.status==='pending')return modal(title,'یک پرداخت در انتظار بررسی مدیر داری.')
+ if(!user.owner&&user.level&&user.profile.plan!==id&&user.profile.expires>user.profile.approved+72*3600000)return modal(title,'تغییر سطح پس از پایان دوره فعلی ممکن است.')
+ const days=annual?365:30,usd=annual?p.annual:p.price
+ modal(title,'<p id="quoting">دریافت نرخ دلار آزاد…</p>')
+ const pending=$('quoting')
+ try{
+  const q=await api('quote',{plan:id,days})
+  if(!pending.isConnected)return
+  const date=n=>new Date(n).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',dateStyle:'medium',timeStyle:'short'})
+  const total='<div class="bill"><h3>'+fa(usd)+' دلار · '+fa(days)+' روز</h3><p>'+(q.live?'نرخ لحظه‌ای دلار آزاد':'آخرین نرخ منتشرشده، غیرلحظه‌ای')+' · '+fa(q.rate)+' تومان</p><small>شبکه طلا و ارز (TGJU) · '+date(q.published)+' به وقت تهران</small><h2>'+fa(q.amount)+' تومان</h2>اعتبار مبلغ تا '+date(q.expires)+'</div>'
+  const pay=user.owner?'<p>پیش‌نمایش پرداخت · حساب شما نیاز به خرید ندارد.</p>':user.payment?'<p class="notice">'+esc(user.payment)+'</p><p>پیش از پایان مهلت، مبلغ بالا را واریز و کد را ثبت کن. اگر زمان تمام شد و پرداخت کرده‌ای، دوباره واریز نکن و با پشتیبانی تماس بگیر.</p>'+form('invoice','<input type="hidden" name="plan" value="'+id+'"><input type="hidden" name="quote" value="'+q.id+'">'+field('کد پیگیری واریز','ref','dir="ltr" maxlength="64"'),'ارسال برای تأیید تلگرام'):'<p>روش واریز هنوز تنظیم نشده است. پرداخت نکن.</p>'
+  modal(title,total+pay+btn('plan','دریافت نرخ تازه','plain',id))
+ }catch(err){if(pending.isConnected)modal(title,'<p>'+esc(err.message)+'</p>'+btn('plan','دریافت دوباره نرخ','secondary',id))}
+}
+function admin(){
+ const waiting=user.users.filter(m=>m.status==='pending')
+ modal('مدیریت سرویس','<h4>کاربران · '+fa(user.users.length)+' نفر</h4><p>'+fa(waiting.length)+' عضویت و '+fa(user.requests.length)+' پرداخت در انتظار تصمیم شما هستند. تأیید یا رد فقط از چت خصوصی ربات انجام می‌شود.</p>'+btn('sync','دریافت تصمیم‌های تلگرام')+[...waiting,...user.requests].map(i=>'<div class="item"><b>'+esc(i.name)+'</b> '+esc(i.email)+(i.reference?'<br>'+fa(i.amount)+' تومان · '+esc(i.reference):' · عضویت')+' '+btn('resend','ارسال مجدد','plain',i.request_id||i.id)+'</div>').join('')+
+ '<details><summary>فهرست عضویت‌ها</summary>'+user.users.map(u=>'<p>'+esc(u.name)+' · '+({active:'تأییدشده',pending:'در انتظار',rejected:'رد شده'}[u.status])+(u.expires?' · '+day(u.expires):'')+'</p>').join('')+'</details><h4>ربات اختصاصی تأیید '+(user.configured?'· متصل':'')+'</h4><p>تا وقتی داشبورد شما یا صفحه انتظار کاربر باز است، پاسخ‌ها هر ۱۵ ثانیه بررسی می‌شوند. تلگرام پاسخ‌های تحویل‌نشده را حداکثر ۲۴ ساعت نگه می‌دارد. در BotFather یک ربات اختصاصی بساز و در گفت‌وگوی خصوصی آن /start را بزن. شناسه عددی خودت را وارد کن. این ربات نباید وب‌هوک یا مصرف‌کننده دیگری داشته باشد. با ذخیره، پیام آزمایشی به همان شناسه فرستاده می‌شود.</p>'+form('config','<label>توکن ربات اختصاصی<input type="password" dir="ltr" name="token" autocomplete="new-password" '+(user.configured?'placeholder="خالی بگذار تا تغییر نکند"':'required')+'></label><label>شناسه عددی تلگرام مدیر<input name="chat" dir="ltr" inputmode="numeric"></label><label>راهنمای واریز، نام گیرنده و راه پشتیبانی<textarea name="payment" maxlength="500">'+esc(user.payment)+'</textarea></label>','ذخیره تنظیمات'))
+}
+function options(){return '<select name="symbol" dir="ltr">'+coins.slice(0,plans[user.level-1]?.n||0).map(s=>'<option>'+s+'</option>').join('')+'</select>'}
+function steps(){
+ const real=view==='real'
+ const list=real?['کلید حساب نقدی Binance را بدون اجازه برداشت متصل کن.','نماد و مبلغ را مشخص کن و خرید واقعی را تأیید کن.','برای خروج، فروش واقعی را در فهرست سفارش‌ها تأیید کن.']:['با ۱٬۰۰۰ تتر مجازی شروع کن. یک نماد و مبلغ خرید انتخاب کن.','خرید مجازی را بزن. موقعیت در دفتر معاملات ثبت می‌شود.','بستن موقعیت را بزن و فروش را تأیید کن تا سود قطعی ثبت شود.']
+ return '<section class="guide"><b>'+(real?'معامله با پول واقعی':'تمرین بدون واریز')+' · ورود و خروج دستی</b><ol>'+list.map(s=>'<li>'+s+'</li>').join('')+'</ol></section>'
+}
+function estimate(){
+ const el=$('estimate')
+ if(!el)return
+ const f=el.closest('form'),s=f.elements.symbol.value,q=market?.ticks[s],amount=+f.elements.amount.value
+ const fresh=!market?.archive&&q&&Math.abs(Date.now()-q.at)<120000
+ el.textContent=fresh?'قیمت مرجع '+market.source+' · '+en(q.p)+' تتر'+(amount>0?' · حدود '+fa(amount/q.p,8)+' '+s+' پیش از کارمزد':''):'قیمت مرجع تازه در دسترس نیست. برای دریافت دوباره، تازه‌سازی را بزن.'
+}
+document.addEventListener('input',estimate)
+function tradeForm(real){
+ return form(real?'buy':'open','<label>بازار نقدی · USDT'+options()+'</label>'+field('مبلغ خرید به تتر','amount','type="number" dir="ltr" min="10" '+(real?'step="1"':'max="1000" step="0.01" value="100"'))+(!real&&user.level===3?'<label>یادداشت<input name="note" maxlength="300"></label>':'')+'<div id="estimate" class="notice"></div>'+btn('update','تازه‌سازی قیمت','plain')+(real?'<p class="error">سفارش بازار با پول واقعی در حساب Binance ارسال می‌شود. هیچ حد ضرر یا خروج خودکاری ثبت نمی‌شود.</p>':''),real?'بررسی خرید واقعی':'شروع معامله · خرید مجازی')
+}
+function realDesk(){
+ const fills=user.positions.filter(p=>p.exit_fill).map(p=>JSON.parse(p.exit_fill))
+ const total=fills.reduce((sum,t)=>{
+  const [whole,fraction='']=t.pnl.split('.')
+  return sum+BigInt(whole+fraction.padEnd(12,'0'))
+ },0n)
+ const digits=String(total<0n?-total:total).padStart(13,'0')
+ const realized=(total<0n?'-':'')+digits.slice(0,-12)+'.'+digits.slice(-12).replace(/0+$/,'').padEnd(1,'0')
+ const stats='<div class="panel"><small>مجموع سود و زیان فروش‌های ثبت‌شده در این پنل</small><h3 dir="ltr" class="'+color(total)+'">'+realized+' USDT</h3>'+(fills.some(x=>x.other)?'<p class="error">کارمزد ارز ثالث در مجموع کسر نشده است. جزئیات هر فروش را ببین.</p>':'')+'<p>فقط بخش فروخته‌شده در محاسبه منظور می‌شود. مانده و معاملات خارج از این پنل در جمع نیستند.</p></div>'
+
+ const connect=user.connected?'<div class="row"><b>Binance · ****'+esc(user.connected)+'</b>'+btn('unlink','قطع اتصال')+'</div>'+(user.level>=2?tradeForm(true):''):user.level>=2?'<p>از یک کلید HMAC اختصاصی با اجازه خواندن و اسپات، بدون مجوز برداشت، انتقال، مارجین یا آتی استفاده کن. کشور و حساب تو باید مجاز باشند. کلید رمزگذاری می‌شود. از کلید اصلی استفاده نکن.</p>'+form('connect',field('API Key','key','type="password" dir="ltr"')+field('Secret','secret','type="password" dir="ltr"')+agree('اتصال به حساب واقعی و مسئولیت سفارش‌ها را می‌پذیرم.'),'بررسی دسترسی و اتصال'):''
+ return stats+'<div class="layout"><div class="panel"><h3>اتصال به بازار نقدی</h3>'+connect+'</div><div class="panel"><h3>سفارش‌های صرافی من</h3>'+btn('refresh','تازه‌سازی')+'<p>مانده‌های کوچک ممکن است از حداقل فروش صرافی کمتر باشند. در صورت ابهام در پاسخ، بدون بررسی سابقه در صرافی، سفارش را تکرار نکن.</p>'+user.positions.map(t=>{
+ let e=JSON.parse(t.entry),x=JSON.parse(t.exit_fill)
+ return '<div class="item"><b>'+t.symbol+' · '+({open:'باز',opening:'در انتظار خرید',closing:'در انتظار فروش',closed:'بسته',failed:'ناموفق'}[t.status])+'</b><br>'+day(t.created)+(e?'<p>میانگین ورود '+e.price+' · مقدار '+e.netQty+'</p>':'')+
+ (x?'<p>میانگین فروش '+x.price+' · سود بخش فروخته‌شده <b dir="ltr" class="'+color(+x.pnl)+'">'+x.pnl+' USDT</b></p><p>مانده '+x.dust+' '+t.symbol+'</p>':'')+
+ (e?'<small>کارمزد خرید '+esc(JSON.stringify(e.fees))+(x?' · فروش '+esc(JSON.stringify(x.fees)):'')+'</small>':'')+
+ (x?.other?'<p class="error">کارمزد ارز ثالث جداست و از عدد تتر کسر نشده است.</p>':'')+
+ (t.status==='open'?'<div id="r'+t.id+'"></div>'+btn('sell','فروش واقعی','danger',t.id):['opening','closing'].includes(t.status)?'<p>شناسه سفارش '+t.order_key+'</p>'+btn('reconcile','همگام‌سازی','secondary',t.id):'')+'</div>'
+ }).join('')+(!user.positions.length?'<p>سفارش واقعی ثبت نشده است.</p>':'')+'</div></div>'
+}
+function paperDesk(){
+ const ended=user.trades.filter(x=>x.ended),open=user.trades.filter(x=>!x.ended),total=ended.reduce((a,t)=>a+t.profit,0)
+ const stat=(l,v,id)=>'<div class="panel"><small>'+l+'</small><h3 id="'+id+'">'+v+'</h3></div>'
+ return '<div class="grid">'+stat('موجودی آزاد مجازی',money(1e9+total-open.reduce((s,x)=>s+x.capital,0)),'balance')+stat('سود و زیان قطعی پس از هزینه‌ها',money(total),'realized')+stat('سود باز برآوردی','—','unrealized')+'</div><div class="layout"><div class="panel"><h3>باز کردن معامله</h3><p>اسپات مجازی · ۰٫۱۵٪ هزینه هر طرف. در قطع منبع، قیمت شبیه‌سازی می‌تواند از بازار نقدی دیگری دریافت شود.</p>'+(user.level?tradeForm(false):'اشتراک به پایان رسیده است.')+'</div><div class="panel"><div class="row"><h3>دفتر معاملات</h3>'+btn('refresh',icon('RefreshCw'),'icon')+'</div><p id="quoteTime"></p>'+(!user.trades.length?'<p>هنوز معامله‌ای نداری. از خرید آزمایشی شروع کن.</p>':'')+user.trades.map(t=>'<div class="item"><div class="row"><b>'+t.symbol+' / USDT</b>'+(t.ended?'<strong class="'+color(t.profit)+'">'+money(t.profit)+'</strong>':btn('close','بستن موقعیت','secondary',t.id))+'</div><span>خرید '+en(t.entry)+' · مبلغ '+money(t.capital)+'</span><br><small>'+day(t.started)+'</small>'+(t.ended?'<p>فروش '+en(t.exit_price)+' · '+day(t.ended)+'</p>':'<div id="t'+t.id+'">در حال دریافت قیمت…</div>')+(t.note?'<p>'+esc(t.note)+'</p>':'')+'</div>').join('')+'</div></div>'
+}
+function marks(){
+ estimate()
+ if(!user?.trades)return
+ let total=0,stale=false
+ const quote=s=>{let q=market?.ticks[s];return !market?.archive&&q&&Math.abs(Date.now()-q.at)<150000?q.p:null}
+ for(let t of user.trades.filter(a=>!a.ended)){
+  let px=quote(t.symbol);if(!px)stale=true
+  let v=px?net(t.capital,t.entry,px):0;total+=v
+  if($('t'+t.id))$('t'+t.id).innerHTML=px?'قیمت '+en(px)+' · <b class="'+color(v)+'">'+money(v)+'</b>':'قیمت تازه در دسترس نیست'
+ }
+ if($('unrealized'))$('unrealized').textContent=stale?'—':money(total)
+ if($('quoteTime'))$('quoteTime').textContent=market?.archive?'داده آرشیوی · خرید و فروش غیرفعال است':'قیمت مجازی · '+market.source+' · '+day(market.ticks[symbol].at)
+ for(const t of user.positions.filter(t=>t.status==='open')){
+  const e=JSON.parse(t.entry),px=quote(t.symbol)
+  if($('r'+t.id))$('r'+t.id).textContent=px?'تغییر ارزش باز پیش از هزینه خروج · '+fa(+px*+e.netQty-Number(e.cost),8)+' تتر':'قیمت به‌روز در دسترس نیست'
+ }
+}
+function renderDesk(){
+ if(!user?.profile)return
+ const p=user.profile,l=user.level
+ tab='desk';$('home').hidden=true;$('desk').hidden=false
+ $('desk').innerHTML='<div class="row"><div><span class="kicker">حساب '+(user.owner?'مدیر کل':'کاربری')+'</span><h2>'+esc(p.name)+'</h2></div>'+btn('exit','خروج')+'</div>'+(p.status!=='active'?'<div class="panel"><h3>'+(p.status==='pending'?'در انتظار تأیید مدیر در تلگرام':'درخواست عضویت رد شد')+'</h3><p>'+(p.notified?'درخواست ارسال شده است.':'وضعیت درخواست در سرویس ثبت شده است.')+'</p>'+btn('sync','بررسی وضعیت')+'</div>':'<p class="muted">'+(user.owner?'دسترسی کامل · مدیر کل':(l?plans[l-1].name:'پایان دسترسی')+' · اعتبار تا '+day(p.expires))+'</p><div class="actions">'+btn('paper','معامله مجازی',view==='paper'?'primary':'secondary')+btn('real','صرافی واقعی',view==='real'?'primary':'secondary')+(user.owner?btn('admin',icon('Settings')+' مدیریت'):btn('plans','اشتراک'))+(l>=2?btn('risk','اندازه موقعیت')+btn('reports','آزمایش استراتژی'):'')+(l===3?btn('export',icon('Download')+' دفتر مجازی'):'')+'</div>'+(user.invoice?'<p>آخرین پرداخت · '+({paid:'تأیید شد',pending:'در انتظار بررسی مدیر',rejected:'رد شد'}[user.invoice.status])+'</p>':'')+steps()+(view==='real'?realDesk():paperDesk()))
+ marks();paint()
+}
+function risk(){
+ modal('محاسبه حجم بر اساس ریسک','<label>سرمایه به تتر<input id="cap" type="number" value="1000"></label><label>درصد ریسک<input id="risk" type="number" value="1"></label><label>فاصله تا خروج فرضی به درصد<input id="stop" type="number" value="5"></label><h3 id="size"></h3><p>هزینه رفت‌وبرگشت ۰٫۳٪ فرض شده است. این ابزار سفارشی ارسال نمی‌کند.</p>')
+ let calc=()=>{let c=+$('cap').value,r=+$('risk').value,s=+$('stop').value;$('size').textContent=c>0&&r>0&&r<=100&&s>0&&s<=100?'حجم تقریبی '+fa(Math.min(c,c*r/(s+.3)))+' تتر':'ورودی نامعتبر است'}
+ ;['cap','risk','stop'].forEach(i=>$(i).oninput=calc);calc()
+}
+async function reports(){
+ const data=await api('research',{})
+ function drawTable(){
+  const rows=data.scenarios&&$('scenario').checked?data.scenarios:data.models
+  $('result').innerHTML='<table><tr><th>مدل</th><th>شروع</th><th>هزینه ٪</th><th>برد ٪</th><th>افت ٪</th><th>سود $</th></tr>'+rows.map(r=>'<tr>'+[r.variant,r.start?.slice(0,4)||r.minutes+' دقیقه',fa(r.cost_per_side*100),fa(r.win_rate_pct),fa(Math.abs(r.quarter_dd||r.max_dd_pct)),fa(r.net_pnl)].map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</table>'
+ }
+ modal('آزمایش تاریخی','<p>سرمایه ۱۰۰۰ تتر تا ۹ دسامبر ۲۰۲۶ · افت پایان‌روز در جدول دوره‌ها و افت ۱۵دقیقه‌ای در جدول تأخیر. نتایج روی داده‌های دیده‌شده انتخاب شده‌اند.</p>'+(data.scenarios?'<label class="agree"><input type="checkbox" id="scenario">نمایش ۱۴ سناریوی تأخیر و هزینه از ابتدای ۲۰۲۱</label>':'')+'<div id="result"></div>')
+ if($('scenario'))$('scenario').onchange=drawTable;drawTable()
+}
+function home(id){
+ tab='home';$('home').hidden=false;$('desk').hidden=true
+ requestAnimationFrame(()=>{($(id)||$('home')).scrollIntoView()})
+}
+function route(){
+ const id=location.hash.slice(1)
+ if(['dashboard','register'].includes(id))join().catch(e=>toast(e.message))
+ else home(id)
+}
+async function reload(message){
+ await load()
+ $('modal').close()
+ if(user.profile){history.replaceState(null,'','#dashboard');renderDesk()}
+ if(message)toast(message)
+}
+async function csv(){
+ const rows=await api('export',{})
+ const lines=['symbol,capital_USDT,entry,exit,opened_UTC,closed_UTC,net_USDT',...rows.map(r=>[r.symbol,r.capital/1e6,r.entry,r.exit_price,new Date(r.started).toISOString(),r.ended?new Date(r.ended).toISOString():'',r.profit==null?'':r.profit/1e6].join(','))]
+ const a=document.createElement('a')
+ a.download='quant-trade.csv';a.href=URL.createObjectURL(new Blob(['\ufeff'+lines.join('\r\n')],{type:'text/csv;charset=utf-8'}))
+ a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+let busy=false
+document.addEventListener('click',async e=>{
+ const el=e.target.closest('[data-act]'),nav=document.querySelector('nav')
+ if(!el){
+  if(e.target.closest('a'))nav.classList.remove('show')
+  return
+ }
+ const {act:a,val:v}=el.dataset
+ 
+ nav.classList.remove('show')
+ if(busy)return
+ try{
+  if(a==='join')await join()
+  if(a==='dismiss')$('modal').close()
+  if(a==='terms')legal()
+  if(a==='print')window.print()
+  if(a==='interval'){interval=v;await refresh(true)}
+  if(a==='style'){candle=!candle;if(market.ticks[symbol])draw()}
+  if(a==='symbol'){symbol=v;fallback();draw();$('asset').scrollIntoView({block:'center'});await refresh(true)}
+  if(a==='lesson'){lesson=+v;teach()}
+  if(a==='period'){annual=v==='year';pricing()}
+  if(a==='plan')await plan(+v)
+  if(a==='plans'){$('modal').close();location.hash='plans'}
+  if(a==='exit'){if(user.owner)await api('logout',{});window.open('/signout-with-chatgpt?returnTo=%2F','_top')}
+  if(a==='admin'){await load();admin()}
+  if(a==='paper'||a==='real'){
+   if(a==='real'&&user.level<2&&!user.connected&&!user.positions.length)return modal('معامله واقعی','<p>برای اتصال صرافی، راهبرد یا مدار را انتخاب کن.</p>'+btn('plans','مقایسه اشتراک‌ها'))
+   view=a;renderDesk()
+  }
+  if(a==='risk')risk()
+  if(a==='reports')await reports()
+  if(a==='export')await csv()
+  if(a==='update'){await refresh(true);estimate()}
+  if(a==='refresh'){await reload();await refresh(true)}
+  if(a==='sell'){
+   const t=user.positions.find(t=>t.id===v)
+   modal('تأیید فروش واقعی',form('sell','<input type="hidden" name="id" value="'+v+'"><p>تا '+JSON.parse(t.entry).netQty+' '+t.symbol+' با قیمت بازار فروخته می‌شود. مقدار نهایی تابع گام مجاز صرافی است و قیمت می‌تواند تغییر کند.</p>'+agree('فروش با پول واقعی و کسر کارمزد را تأیید می‌کنم.'),'ارسال فروش واقعی'))
+  }
+  if(a==='unlink')modal('حذف کلید از سرویس',form('unlink','<p>برای ابطال کامل کلید، آن را در صرافی هم غیرفعال کن.</p>','قطع اتصال'))
+  if(a==='close')modal('بستن معامله مجازی',form('close','<input type="hidden" name="id" value="'+v+'"><p>فروش مجازی '+user.trades.find(t=>t.id===v).symbol+' با قیمت تازه بازار محاسبه می‌شود.</p>','بستن موقعیت'))
+  if(['sync','resend','reconcile'].includes(a)){
+   busy=true;el.disabled=true
+   await api(a,{id:v});await reload(a==='resend'?'درخواست ارسال شد.':'وضعیت به‌روز شد.')
+  }
+ }catch(err){
+  if($('modal').open){const m=document.createElement('p');m.textContent=err.message;m.className='error';$('content').prepend(m)}
+  else toast(err.message)
+ }finally{busy=false;el.disabled=false}
+})
+document.addEventListener('submit',async e=>{
+ e.preventDefault()
+ if(busy)return
+ const f=e.target,b=Object.fromEntries(new FormData(f)),button=f.querySelector('button.primary'),op=f.dataset.op
+ if(op==='buy'){
+  modal('تأیید خرید واقعی',form('purchase','<input type="hidden" name="symbol" value="'+esc(b.symbol)+'"><input type="hidden" name="amount" value="'+esc(b.amount)+'"><input type="hidden" name="id" value="'+crypto.randomUUID()+'"><p>خرید '+esc(b.symbol)+' با '+fa(b.amount)+' تتر واقعی در Binance. قیمت نهایی با اجرای سفارش بازار تعیین می‌شود. امکان لغزش قیمت و زیان وجود دارد.</p>'+agree('خرید با پول واقعی و کسر کارمزد را تأیید می‌کنم.'),'ارسال خرید واقعی'))
+  return
+ }
+ button.disabled=true;busy=true
+ const error=f.querySelector('[role=alert]');error.textContent=''
+ try{
+  if(op==='unlock'){await api('unlock',b);$('modal').close();$('content').replaceChildren();await join();return}
+  if(op==='register'){b.accept=!!b.accept;b.version=version}
+  if(op==='invoice')b.plan=+b.plan
+  if(op==='connect')b.consent=!!b.accept
+  if('amount' in b)b.amount=+b.amount
+  if(op==='purchase'||op==='sell')b.confirm=!!b.accept
+  await api(op==='purchase'?'buy':op,b)
+  await reload(({config:'تنظیمات ذخیره شد.',invoice:'کد برای بررسی ثبت شد.',register:'امضا و درخواست ثبت شد.'})[op]||'انجام شد.')
+  if(op==='open'||op==='close')document.querySelector('.layout .panel:last-child')?.scrollIntoView({block:'center'})
+  if(op==='register'){scrollTo(0,0);if(user.owner)admin()}
+ }catch(err){
+  if(['purchase','sell'].includes(op)){
+   $('modal').close();toast(err.message+' پیش از هر اقدام، وضعیت سفارش را بررسی کن.')
+   await reload().catch(()=>{})
+  }else error.textContent=err.message
+ }finally{button.disabled=false;busy=false}
+})
+$('modal').addEventListener('cancel',e=>{if(busy)e.preventDefault()})
+window.addEventListener('hashchange',route)
+
+fallback();draw();teach()
+load().then(()=>{if(location.hash)route()}).catch(e=>toast(e.message))
+refresh()
+setInterval(()=>{if(!document.hidden)refresh()},30000)
+let syncing=false
+setInterval(async()=>{
+ if(syncing||document.hidden||busy||$('modal').open||tab!=='desk'||!user?.profile)return
+ const pending=user.profile.status==='pending'||user.invoice?.status==='pending'
+ if(!pending&&!(user.owner&&user.configured))return
+ syncing=true
+ try{
+  await api('sync',{})
+  if(busy||$('modal').open||tab!=='desk')return
+  const next=await api('me')
+  if(busy||$('modal').open||tab!=='desk')return
+  user=next
+  if(pending&&user.profile.status!=='pending'&&user.invoice?.status!=='pending'){renderDesk();toast('وضعیت درخواست تغییر کرد.')}
+ }catch{}finally{syncing=false}
+},15000)

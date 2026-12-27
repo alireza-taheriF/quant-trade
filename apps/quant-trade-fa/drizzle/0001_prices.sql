@@ -1,0 +1,1 @@
+CREATE TABLE price_cache (name TEXT PRIMARY KEY, fetched INTEGER NOT NULL, payload TEXT NOT NULL);
