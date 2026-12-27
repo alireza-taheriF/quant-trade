@@ -1,0 +1,16 @@
+  Kraken:{
+   url:'https://api.kraken.com/0/public/',
+   async prices(){
+    const response=await fetch(this.url+'Ticker?pair=XBTUSDT,ETHUSDT,SOLUSDT,BNBUSDT,XRPUSDT',{signal:AbortSignal.timeout(4000)})
+    if(!response.ok)throw Error('HTTP '+response.status)
+    const at=Date.parse(response.headers.get('date'))
+    if(!Number.isFinite(at)||Math.abs(Date.now()-at)>120000)throw Error('stale tick')
+    const result=(await response.json()).result
+    return Object.entries(result).map(([key,t])=>[key.slice(0,-4).replace('XBT','BTC'),t.c[0],(t.c[0]/t.o-1)*100,at])
+   },
+   async bars(){
+    const pair=(symbol==='BTC'?'XBT':symbol)+'USDT'
+    const bars=await request(this.url+'OHLC?pair='+pair+'&interval='+(duration/60000))
+    return bars.result[pair].slice(-80).map(([at,o,h,l,c,avg,v])=>[at*1000,o,h,l,c,v])
+   }
+  },

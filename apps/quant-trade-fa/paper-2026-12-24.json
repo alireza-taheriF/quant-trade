@@ -1,0 +1,52 @@
+{
+  "start": "2026-12-24",
+  "through": "2026-12-24 06:30:00+00:00",
+  "last_decision": "2026-12-24",
+  "warmup": false,
+  "btc_close": 47067.71,
+  "btc_sma200": 68639.30965,
+  "breadth": 0.2222222222222222,
+  "funding": 0.00017127000000000003,
+  "ledgers": {
+    "vt20": {
+      "model": "vt20",
+      "cash": 1000.0,
+      "equity": 1000.0,
+      "net": 0.0,
+      "holdings": {},
+      "closed": 0,
+      "wins": 0,
+      "win_pct": null,
+      "drawdown_pct": -0.0,
+      "daily": [
+        {
+          "day": "2026-12-24",
+          "on": false,
+          "orders": 0,
+          "equity": 1000.0
+        }
+      ],
+      "fills": []
+    },
+    "five28": {
+      "model": "five28",
+      "cash": 1000.0,
+      "equity": 1000.0,
+      "net": 0.0,
+      "holdings": {},
+      "closed": 0,
+      "wins": 0,
+      "win_pct": null,
+      "drawdown_pct": -0.0,
+      "daily": [
+        {
+          "day": "2026-12-24",
+          "on": false,
+          "orders": 0,
+          "equity": 1000.0
+        }
+      ],
+      "fills": []
+    }
+  }
+}

@@ -222,3 +222,7 @@ EXCHANGE=BINGX API_KEY=... API_SECRET=... npx tsx scripts/exchange-checklist.ts
 ## API موتور تحلیل
 
 مسیر `/api/v1/trend/allocation` وزن امروز «ربات روند BTC/ETH» را از قیمت‌های بسته شدن روزانه برمی‌گرداند (دور ۳ گزارش بک‌تست). همه مسیرها به‌جز `/health` هدر `X-API-Key` می‌خواهند (`QUANT_API_KEYS`، چند کلید با ویرگول برای چرخش). بدون کلید تنظیم‌شده درخواست‌ها رد می‌شوند. ربات تلگرام کلید را از `QUANT_API_KEY` می‌خواند.
+
+## Persian portal
+
+[Production site](https://quant-trade-fa.vercel.app) · [Source and deployment guide](apps/quant-trade-fa/README.md) · [Research snapshot and full archive](https://github.com/alireza-taheriF/quant-trade/releases/tag/portal-fa-v1.1)
