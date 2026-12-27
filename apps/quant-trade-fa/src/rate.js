@@ -1,3 +1,4 @@
+import {catalog} from './store.js'
 import {must,run} from './logic.js'
 import {plans} from './terms.js'
 export async function dollar(){
@@ -12,9 +13,10 @@ export async function dollar(){
 export async function quote(db,uid,b){
  const plan=plans[b.plan-1]
  must(Number.isInteger(b.plan)&&plan&&[30,365].includes(b.days))
- const fx=await dollar(),usd=b.days===365?plan.annual:plan.price
+ const c=await catalog(db),price=c.prices[b.plan-1],usd=b.days===365?Math.round(price*960)/100:price
+ const fx=await dollar().catch(e=>{if(!c.wallet)throw e;return {rate:0,published:0,live:false}})
  const amount=Math.round(fx.rate*usd),id=crypto.randomUUID(),expires=Date.now()+900000
  await run(db,'DELETE FROM quotes WHERE expires<? AND NOT EXISTS(SELECT 1 FROM invoices WHERE quote=quotes.id)',Date.now()-86400000)
- await run(db,'INSERT INTO quotes VALUES(?,?,?,?,?,?,?,?,?)',id,uid,b.plan,b.days,usd,fx.rate,fx.published,amount,expires)
- return {id,...fx,amount,usd,expires}
+ await run(db,'INSERT INTO quotes VALUES(?,?,?,?,?,?,?,?,?,?)',id,uid,b.plan,b.days,usd,fx.rate,fx.published,amount,expires,c.wallet?c.network+' '+c.wallet:null)
+ return {wallet:c.wallet,network:c.network,id,...fx,amount,usd,expires}
 }

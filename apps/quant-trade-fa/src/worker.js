@@ -1,9 +1,11 @@
+import {gateway} from './gateway.js'
+import {catalog,updateCatalog} from './store.js'
 import {guard} from './access.js'
 import {quote,dollar} from './rate.js'
 import {exchange} from "./exchange.js"
 import {coins,terms,version,plans} from './terms.js'
 import {net,row,run,all,trade,getLevel,must} from './logic.js'
-import {configure,notify,sync} from './telegram.js'
+import {activate,configure,notify,sync} from './telegram.js'
 const headers={'cache-control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}
 const json=(data,status=200)=>Response.json(data,{headers,status})
 const feeds={
@@ -126,6 +128,7 @@ async function market(db,interval='1h',symbol='BTC',execution=false){
 }
 async function handle(req,env){
  const u=new URL(req.url),path=u.pathname,db=env.DB
+ if(path==='/api/gateway')return gateway(req,env,handle)
  if(path==='/')return new Response(SITE_PAGE,{headers:{...headers,'Content-Type':'text/html;charset=utf-8','Content-Security-Policy':"default-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; script-src 'self' 'unsafe-inline'; base-uri 'none'; form-action 'self'"}})
  if(path==='/api/dollar')return json(await dollar())
  if(path==='/api/market')return json(await market(db,u.searchParams.get('i')||'1h',u.searchParams.get('s')||'BTC'))
@@ -139,7 +142,7 @@ async function handle(req,env){
  const owner=admin&&m?.role==='owner',now=Date.now(),level=getLevel(m,now)
  if(path==='/api/me'){
   const setup=await row(db,'SELECT payment FROM settings WHERE id=?',1)
-  const data={email,admin,owner:!!owner,configured:!!setup,level}
+  const data={...await catalog(db),email,admin,owner:!!owner,configured:!!setup,level}
   if(!m)return json(data)
   data.profile={name:m.name,status:m.status,expires:m.expires,notified:m.notified,signed:m.signed,signature:m.signature,version:m.terms_version,agreement:m.terms_text,approved:m.approved,plan:m.plan}
   if(m.status==='active'){
@@ -165,8 +168,9 @@ async function handle(req,env){
   const r=await run(db,`INSERT OR IGNORE INTO members (uid,email,name,signature,terms_version,terms_text,signed,role,status,request_id,approved) VALUES (?,?,?,?,?,?,?,?,?,?,?)`,uid,email,name,name,version,JSON.stringify(terms),now,admin?'owner':'member',admin?'active':'pending',crypto.randomUUID(),admin?now:null)
   must(r.meta.changes,'حساب تکراری است.',409)
   if(!admin)await notify(env,await me()).catch(()=>false)
+ }else if(op==='catalog'){must(owner);await updateCatalog(db,b)
  }else if(op==='config'){
-  must(owner);await configure(env,b)
+  must(owner);await configure(env,b);if(b.token&&new URL(req.url).hostname.endsWith('.chatgpt.site'))await activate(env)
  }else if(op==='sync'){
   must(owner||m?.status==='pending'||(await row(db,"SELECT id FROM invoices WHERE uid=? AND status='pending'",uid)))
   await sync(env)
@@ -181,13 +185,16 @@ async function handle(req,env){
  }else if(op==='invoice'){
   must(!admin&&m?.status==='active')
   const plan=plans[b.plan-1],ref=String(b.ref||'').trim().normalize('NFKC').replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)%16)).toUpperCase()
-  must(Number.isInteger(b.plan)&&plan&&/^[a-zA-Z0-9-]{5,64}$/.test(ref),'کد پیگیری معتبر وارد کنید.',400)
+  must(Number.isInteger(b.plan)&&plan&&/^[a-zA-Z0-9-]{5,128}$/.test(ref),'کد پیگیری معتبر وارد کنید.',400)
   must(!level||now<m.approved+72*3600000&&m.expires===m.approved+72*3600000||b.plan===m.plan,'تغییر سطح بعد از پایان دوره پرداختی امکان دارد.',409)
-  must((await row(db,'SELECT payment FROM settings WHERE id=?',1))?.payment,'اطلاعات واریز توسط مدیر ثبت نشده است.',400)
+  if(b.kind!=='wallet')must((await row(db,'SELECT payment FROM settings WHERE id=?',1))?.payment,'اطلاعات واریز توسط مدیر ثبت نشده است.',400)
   const id=crypto.randomUUID()
   const q=await row(db,'SELECT * FROM quotes WHERE id=? AND uid=? AND plan=?',String(b.quote),uid,b.plan)
   must(q&&q.expires>now,'اعتبار نرخ تمام شده است. اگر پرداخت کردی دوباره واریز نکن و با پشتیبانی تماس بگیر.',409)
-  const r=await run(db,'INSERT OR IGNORE INTO invoices (id,uid,plan,amount,reference,created,quote,days) VALUES(?,?,?,?,?,?,?,?)',id,uid,b.plan,q.amount,ref,now,q.id,q.days)
+  const kind=b.kind==='wallet'?'wallet':'bank'
+  if(kind==='bank')must(q.amount>0,'نرخ دلار در دسترس نیست.',400)
+  if(kind==='wallet')must(q.destination&&/^(0X)?[A-F0-9]{64}$/.test(ref),'شناسه تراکنش شبکه معتبر نیست.',400)
+  const r=await run(db,'INSERT OR IGNORE INTO invoices (id,uid,plan,amount,reference,created,quote,days,payment_kind) VALUES(?,?,?,?,?,?,?,?,?)',id,uid,b.plan,q.amount,ref,now,q.id,q.days,kind)
   must(r.meta.changes,'این کد استفاده شده یا درخواست دیگری باز است.',409)
   await notify(env,m,await row(db,'SELECT * FROM invoices WHERE id=?',id)).catch(()=>false)
  }else if(['buy','sell','connect','unlink','reconcile'].includes(op)){if(op==='buy'||op==='connect')must(level>=2,'برای معامله واقعی اشتراک راهبرد یا مدار لازم است.');await exchange(env,m,op,b)

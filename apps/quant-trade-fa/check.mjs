@@ -8,12 +8,12 @@ const nodes=Object.fromEntries([...html.matchAll(/ id="(\w+)"/g)].map(m=>[m[1],{
 let click,dest
 const document={addEventListener(k,f){if(k==='click')click=f},querySelector(){return {classList:{remove(){}}}},querySelectorAll:()=>[],getElementById:id=>nodes[id]}
 const script=read('release/public/app.js','utf8')
-runInNewContext(script,{document,window:{addEventListener(){}},location:{hash:'',assign(v){dest=v}},setInterval(){},fetch:()=>new Promise(()=>{})})
+runInNewContext(script,{document,window:{addEventListener(){}},location:{hostname:'quant-trade-fa.vercel.app',hash:'',assign(v){dest=v}},setInterval(){},fetch:async url=>url.includes('market?')?new Promise(()=>{}):Response.json({direct:true,locked:true})})
 assert.ok(nodes.graph.innerHTML.includes('<rect'))
 assert.ok(nodes.lessons.innerHTML.includes('مدیریت ریسک'))
 assert.equal(nodes.prices.innerHTML.match(/data-act="plan"/g).length,3)
-await click({target:{closest:()=>({dataset:{act:'join'}})}})
-assert.ok(dest.endsWith('/#dashboard'))
+nodes.modal.showModal=()=>{};await click({target:{closest:()=>({classList:{contains:()=>false},dataset:{act:'join'}})}})
+assert.ok(!dest&&nodes.content.innerHTML.includes('name="password"')&&nodes.content.innerHTML.includes('name="email"'))
 assert.ok(!/CONFIG_KEY|OWNER_EMAIL|api.telegram.org/.test(script))
 let code
 const res={status(c){code=c;return this},setHeader(){},json(x){return x},end(){}}
