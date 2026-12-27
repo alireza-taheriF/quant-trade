@@ -2,7 +2,7 @@
   "name": "execution-engine",
   "version": "1.0.0",
   "scripts": {
-    "test": "vitest run"
+    "test": "vitest run --no-file-parallelism"
   },
   "dependencies": {
     "ccxt": "^4.4.15",

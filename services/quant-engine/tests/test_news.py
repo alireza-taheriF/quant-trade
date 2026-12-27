@@ -75,3 +75,13 @@ def test_watch_alert_crossing_logic():
     assert alert_state("BB_BREAK", {}, snap, None, None) == "above_upper"
     assert alert_state("ICHIMOKU_CROSS", {}, snap, None, None) in QUIET
     assert alert_state("SMA_CROSS", {"fast": 50, "slow": 200}, snap, None, None) == "golden"
+
+
+def test_future_confirmation_cannot_rewrite_past():
+    import pandas as pd
+    title = "Quantum computing breakthrough threatens to break Bitcoin encryption"
+    a, b = classify(item(title)), classify(item(title, "other.org", 1))
+    idx = pd.date_range(T0, periods=120, freq="min")
+    old, new = [score_series(x, idx, "BTC") for x in ([a], [a,b])]
+    pd.testing.assert_frame_equal(old.iloc[:65], new.iloc[:65])
+    assert old.iloc[66,0] != new.iloc[66,0]

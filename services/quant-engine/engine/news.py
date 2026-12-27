@@ -328,18 +328,22 @@ def score_series(scored: list[ScoredNews], index, coin: str, events_override: di
     shock = np.zeros(len(times))
     tsec = (times - pd.Timestamp(0, tz="UTC")).total_seconds().to_numpy()  # مستقل از واحد زمانی pandas
     for g in groups:
-        head = max(g, key=lambda s: s.confidence)
-        ev = evs.get(head.event, EVENT_BY_KEY[head.event])
-        n_src = len({s.item.source for s in g})
-        conf = min(1.0, head.confidence * (0.6 + 0.8 * (1 - math.exp(-n_src / 2))))
-        amp = ev.direction * head.severity * conf * head.coins[coin]
+        # Recompute only from the prefix visible at each arrival.
         t0 = (pd.Timestamp(g[0].item.time) + lag).timestamp()
-        i0 = np.searchsorted(tsec, t0)
-        horizon = t0 + ev.half_life_h * 3600 * 6
-        i1 = np.searchsorted(tsec, horizon)
-        age_h = (tsec[i0:i1] - t0) / 3600
-        out[i0:i1] += amp * 0.5 ** (age_h / ev.half_life_h)
-        if head.severity >= 0.7:
-            j1 = np.searchsorted(tsec, t0 + 2 * 3600)
-            shock[i0:j1] = np.where(np.abs(amp) > np.abs(shock[i0:j1]), amp, shock[i0:j1])
+        for k, item in enumerate(g):
+            known = g[:k + 1]
+            head = max(known, key=lambda s: s.confidence)
+            ev = evs.get(head.event, EVENT_BY_KEY[head.event])
+            sources = len({s.item.source for s in known})
+            conf = min(1., head.confidence * (0.6 + 0.8 * (1 - math.exp(-sources / 2))))
+            amp = ev.direction * head.severity * conf * head.coins[coin]
+            start = (pd.Timestamp(item.item.time) + lag).timestamp()
+            end = t0 + ev.half_life_h * 3600 * 6
+            if k + 1 < len(g):
+                end = min(end, (pd.Timestamp(g[k+1].item.time) + lag).timestamp())
+            i, j = np.searchsorted(tsec, [start, end])
+            out[i:j] += amp * 0.5 ** ((tsec[i:j] - t0) / 3600 / ev.half_life_h)
+            if head.severity >= 0.7:
+                j = min(j, np.searchsorted(tsec, t0 + 7200))
+                shock[i:j] = np.where(abs(amp) > np.abs(shock[i:j]), amp, shock[i:j])
     return pd.DataFrame({"news_score": np.tanh(out), "news_shock": np.sign(shock)}, index=index)

@@ -71,7 +71,12 @@ def alert_state(kind: str, params: dict, snap: dict, prev: dict | None, news_sta
         return s["macd"]
     if kind == "SMA_CROSS":
         f, sl = v.get(f"sma_{params.get('fast', 50)}"), v.get(f"sma_{params.get('slow', 200)}")
-        return "golden" if f and sl and f > sl else "death"
+        return ("golden" if f > sl else "death") if f and sl else "warming_up"
+    if kind == "SIGNAL":
+        f = snap.get("forecast")
+        if not f:
+            return "warming_up"
+        return "watch" if f["4"]["up"] >= .52 and f["above200"] else "off"
     if kind == "NEWS_SHOCK":
         return f"shock{news_state.shock_direction}" if news_state and news_state.shock else "calm"
     return "off"
@@ -80,6 +85,7 @@ def alert_state(kind: str, params: dict, snap: dict, prev: dict | None, news_sta
 QUIET = {"off", "inside", "in_cloud", "calm", "warming_up"}
 
 MESSAGES = {
+    "SIGNAL": lambda sym, st, p, prm, n: f"پیش‌بینی آزمایشی {sym} در چهار ساعت آینده، بدون اجرای سفارش",
     "PRICE_ABOVE": lambda sym, st, p, prm, n: f"🔔 {sym} از {prm['price']:,} بالاتر رفت — قیمت {p:,.6g}",
     "PRICE_BELOW": lambda sym, st, p, prm, n: f"🔔 {sym} از {prm['price']:,} پایین‌تر رفت — قیمت {p:,.6g}",
     "RSI_ABOVE": lambda sym, st, p, prm, n: f"📈 RSI {sym} از {prm['value']} بالاتر رفت — قیمت {p:,.6g}",
@@ -124,7 +130,14 @@ def run_once(conn, client: httpx.Client, market=None) -> dict:
                          FROM watch_alerts a LEFT JOIN telegram_links t ON t.user_id = a.user_id AND t.is_active
                         WHERE a.is_active""")
         alerts = cur.fetchall()
-    need = {(s, tf) for s in symbols for tf in DEFAULT_TFS} | {(a[2], a[4]) for a in alerts}
+        forecasts = {}
+        if os.getenv("WATCH_FORECAST") == "1":
+            cur.execute("""SELECT symbol,payload FROM research_forecasts
+                WHERE model='rolling-v1' AND asof=date_trunc('hour', now(), 'UTC')""")
+            forecasts = dict(cur.fetchall())
+    need = {(s, tf) for s in symbols for tf in DEFAULT_TFS} | {
+        (a[2], "1h" if a[3] == "SIGNAL" else a[4]) for a in alerts
+    }
     snaps: dict[tuple[str, str], dict] = {}
     for sym, tf in sorted(need):
         df = fetch_candles(market, sym, tf)
@@ -132,6 +145,9 @@ def run_once(conn, client: httpx.Client, market=None) -> dict:
             continue
         snap = I.snapshot(df)
         ns = news_state.get(sym)
+        if tf=="1h" and sym in forecasts:
+            snap["forecast"] = forecasts[sym]
+            snap["states"]["forecast"] = forecasts[sym]
         snaps[(sym, tf)] = snap
         with conn.cursor() as cur:
             cur.execute(
@@ -147,10 +163,14 @@ def run_once(conn, client: httpx.Client, market=None) -> dict:
 
     for (aid, uid, sym, kind, tf, params, cooldown, last_state, last_fired, chat) in alerts:
         snap = snaps.get((sym, tf)) or snaps.get((sym, "1h"))
+        if kind == "SIGNAL":
+            snap = snaps.get((sym, "1h"))
         if snap is None:
             continue
         ns = news_state.get(sym)
         state = alert_state(kind, params or {}, snap, None, ns)
+        if kind=="SIGNAL" and state=="warming_up":
+            continue
         fire = (state != last_state and state not in QUIET and last_state is not None
                 and (last_fired is None or now - last_fired >= timedelta(minutes=cooldown)))
         # اولین دور فقط وضعیت را ثبت می‌کند، مگر شرط قیمتی از همان ابتدا برقرار باشد
@@ -160,6 +180,9 @@ def run_once(conn, client: httpx.Client, market=None) -> dict:
             cur.execute("UPDATE watch_alerts SET last_state = %s WHERE id = %s", (state, aid))
             if fire:
                 msg = MESSAGES.get(kind, lambda *a: f"🔔 {sym}")(sym, state, snap["price"], params or {}, ns)
+                if kind=="SIGNAL":
+                    fc=snap["forecast"]["4"]
+                    msg += f" | احتمال رشد {fc['up']:.1%} | میانه {fc['median']:.6g} | بازه ۸۰٪ {fc['low']:.6g} تا {fc['high']:.6g}"
                 ok = send_telegram(client, chat, msg) if chat else False
                 cur.execute("""INSERT INTO watch_alert_events (alert_id, user_id, symbol, message, price, delivered_telegram)
                                VALUES (%s,%s,%s,%s,%s,%s)""", (aid, uid, sym, msg, snap["price"], ok))

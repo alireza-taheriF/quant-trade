@@ -93,9 +93,12 @@ def load_daily(store: OhlcvStore, symbols: list[str], start: str, day: pd.Timest
         d = d[(d.index >= t0) & (d.index < day)]
         if len(d):
             d1[s] = d
+    if not d1:
+        return Market({}, {}, pd.DataFrame())
     idx = pd.date_range(min(d.index.min() for d in d1.values()), day, freq="1D")
     d1 = {s: d.reindex(idx) for s, d in d1.items()}
     uni = daily_universe(d1, ucfg["top_n"], ucfg["min_volume_usd"], ucfg["min_history_days"])
+    uni.attrs["expected_count"] = len(set(symbols))
     return Market(d1, d1, uni)
 
 
@@ -106,8 +109,9 @@ def data_complete(m: Market, day: pd.Timestamp) -> tuple[bool, str]:
         return False, f"BTC candle {prev.date()} missing"
     had = [s for s, d in m.d1.items() if np.isfinite(d["close"].get(prev2, np.nan))]
     got = [s for s in had if np.isfinite(m.d1[s]["close"].get(prev, np.nan))]
-    ratio = len(got) / max(1, len(had))
-    return ratio >= 0.9, f"{len(got)}/{len(had)} symbols have {prev.date()}"
+    expected = max(1, len(had), m.universe.attrs.get("expected_count", len(m.d1)))
+    ratio = len(got) / expected
+    return ratio >= 0.9, f"{len(got)}/{expected} symbols have {prev.date()}"
 
 
 # ───────────── وضعیت ربات از DB ─────────────

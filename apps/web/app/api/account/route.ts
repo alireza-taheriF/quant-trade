@@ -231,6 +231,7 @@ const HANDLERS: Record<string, (u: SessionUser, b: Body) => Promise<Record<strin
   async setExecMode(u, b) {
     const mode = b.mode === "LIVE" ? "LIVE" : b.mode === "PAPER" ? "PAPER" : null;
     if (!mode) return err(400, "bad_mode");
+    if (mode === "LIVE" && process.env.ALLOW_REAL_ORDERS !== "1") return err(403, "live_trading_disabled");
     if (mode === "LIVE" && b.confirm !== "LIVE") return err(400, "confirm_required");
     const r = await db().query(
       `SELECT s.id, s.exec_mode, k.is_active, k.withdraw_disabled_verified FROM copy_subscriptions s
@@ -312,6 +313,7 @@ const HANDLERS: Record<string, (u: SessionUser, b: Body) => Promise<Record<strin
   /** توقف اضطراری: درخواست در صف panic_requests ثبت می‌شود و execution-engine آن را با بالاترین اولویت اجرا
    *  و نتیجه واقعی هر نماد را در result ثبت می‌کند. ربات‌ها همین‌جا متوقف می‌شوند تا ورود تازه‌ای انجام نشود. */
   async closePosition(u, b) {
+    if (process.env.ALLOW_REAL_ORDERS !== "1") return err(403, "live_trading_disabled");
     const t = await db().query(`SELECT symbol FROM trades_ledger WHERE user_id = $1 AND id = $2 AND status = 'OPEN'`, [u.id, b.id]);
     if (!t.rowCount) return err(404, "not_found");
     const r = await db().query(
@@ -342,6 +344,12 @@ const HANDLERS: Record<string, (u: SessionUser, b: Body) => Promise<Record<strin
 
   async panic(u, b) {
     const pause = b.pauseBots !== false;
+    if (process.env.ALLOW_REAL_ORDERS !== "1") {
+      if (!pause) return err(403, "live_trading_disabled");
+      await db().query(`UPDATE copy_subscriptions SET status = 'PAUSED_RISK' WHERE follower_id = $1 AND status = 'ACTIVE'`, [u.id]);
+      await log(u.id, "short", "ربات‌ها متوقف شدند", "ارسال سفارش به صرافی غیرفعال است.");
+      return {};
+    }
     const id = await tx(async (c) => {
       const r = await c.query(`INSERT INTO panic_requests (user_id, pause_bots, source) VALUES ($1, $2, 'WEB') RETURNING id`, [u.id, pause]);
       if (pause) await c.query(`UPDATE copy_subscriptions SET status = 'PAUSED_RISK' WHERE follower_id = $1 AND status = 'ACTIVE'`, [u.id]);

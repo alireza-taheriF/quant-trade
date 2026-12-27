@@ -1,0 +1,75 @@
+//@version=6
+strategy("Quant Trade | 6h research • paper only", overlay=true, initial_capital=1000, default_qty_type=strategy.percent_of_equity, default_qty_value=99.8, pyramiding=0, commission_type=strategy.commission.percent, commission_value=0.15, calc_on_every_tick=false, process_orders_on_close=false, max_labels_count=300)
+// One Binance spot pair per standard 60-minute chart. Not a portfolio.
+// Experimental only. Probability is for a positive return net of both costs.
+// Next hour open after a one-hour wait, six hours in position.
+bool eligible = timeframe.period == "60" and (syminfo.tickerid == "BINANCE:BTCUSDT" or syminfo.tickerid == "BINANCE:ETHUSDT" or syminfo.tickerid == "BINANCE:SOLUSDT") and chart.is_standard
+if not eligible
+    runtime.error("Use standard BINANCE:BTCUSDT, ETHUSDT or SOLUSDT 60-minute spot candles.")
+bool showResearch = input.bool(false, "Show experimental orders and enable paper alerts")
+clip(float a) => math.min(5.0, math.max(-5.0, a))
+sig(float a) => 1.0 / (1.0 + math.exp(-a))
+float one = math.log(close / close[1])
+float lineM = ta.ema(close, 12) - ta.ema(close, 26)
+float histogram = lineM - ta.ema(lineM, 9)
+float cloudA = ((ta.highest(high,9) + ta.lowest(low,9) + ta.highest(high,26) + ta.lowest(low,26)) / 4.0)[25]
+float cloudB = ((ta.highest(high,52) + ta.lowest(low,52)) / 2.0)[25]
+float positionCloud = close > math.max(cloudA,cloudB) ? 1.0 : close < math.min(cloudA,cloudB) ? -1.0 : 0.0
+float band = 0.5 + (close - ta.sma(close,20)) / (4.0 * ta.stdev(close,20))
+float x0 = clip(((math.log(close / close[1])) - (0.000058106157880)) / (0.010293153869902))
+float x1 = clip(((math.log(close / close[4])) - (0.000233929304053)) / (0.020057504475988))
+float x2 = clip(((math.log(close / close[12])) - (0.000696224023211)) / (0.034098476648176))
+float x3 = clip(((math.log(close / close[24])) - (0.001373483178267)) / (0.049083916280282))
+float x4 = clip(((math.log(close / close[72])) - (0.004165041275897)) / (0.084041256737024))
+float x5 = clip(((math.log(close / close[168])) - (0.009829088418824)) / (0.132251349708507))
+float x6 = clip(((ta.stdev(one,24)) - (0.008085699371460)) / (0.006070613695133))
+float x7 = clip(((volume / ta.sma(volume,24)) - (1.019216053282509)) / (0.721607055443470))
+float x8 = clip((((high-low)/close) - (0.013036592593724)) / (0.012934345863344))
+float x9 = clip(((close/open-1.0) - (0.000109556507140)) / (0.010303667909307))
+float x10 = clip(((ta.rsi(close,14)) - (50.547261463892582)) / (12.054522583315149))
+float x11 = clip(((histogram/close) - (0.000001399617111)) / (0.003333626208353))
+float x12 = clip(((close/ta.sma(close,200)-1.0) - (0.007479378224513)) / (0.082104184602012))
+float x13 = clip(((band) - (0.506616777294319)) / (0.334928539808184))
+float x14 = clip(((positionCloud) - (0.050470651258896)) / (0.918653994890353))
+float a0 = math.max(0.0, (-0.305433766249040) + (-0.018786636499673) * x0 + (-0.000936819762638) * x1 + (0.086951492918508) * x2 + (-0.170832028264114) * x3 + (-0.067191031259461) * x4 + (-0.107463664320175) * x5 + (-0.091266710350946) * x6 + (-0.022756309108900) * x7 + (0.025900439962401) * x8 + (-0.045943375980449) * x9 + (0.039265035946253) * x10 + (0.023122803303991) * x11 + (-0.137798669144952) * x12 + (-0.017520929394064) * x13 + (-0.177024542086531) * x14)
+float a1 = math.max(0.0, (-0.210188675328010) + (-0.013899545171951) * x0 + (-0.004160595456834) * x1 + (0.033404059272067) * x2 + (-0.069613527807518) * x3 + (-0.050666650167239) * x4 + (-0.029337957953460) * x5 + (-0.089976000993191) * x6 + (0.011579224062534) * x7 + (-0.005109421323425) * x8 + (-0.018072234954381) * x9 + (-0.028188254130793) * x10 + (0.042475584671781) * x11 + (-0.044822162941590) * x12 + (-0.046096570938387) * x13 + (-0.055358947313468) * x14)
+float a2 = math.max(0.0, (0.388395847087634) + (0.098397237949244) * x0 + (-0.082045301458907) * x1 + (-0.111276198626311) * x2 + (0.178865336421407) * x3 + (0.407436175142031) * x4 + (0.035336007562854) * x5 + (-0.221346680386235) * x6 + (0.042805838940380) * x7 + (-0.147666236794420) * x8 + (-0.003310726850877) * x9 + (-0.142776289494978) * x10 + (-0.075157053490965) * x11 + (0.140303147988986) * x12 + (-0.059424032319896) * x13 + (0.019075101587932) * x14)
+float a3 = math.max(0.0, (0.402078709024136) + (-0.014134523659703) * x0 + (-0.108734593721008) * x1 + (-0.053121924377846) * x2 + (0.065666025290707) * x3 + (-0.194806364141718) * x4 + (-0.168172843531671) * x5 + (-0.065621511091602) * x6 + (-0.031202650473587) * x7 + (-0.143403178844109) * x8 + (-0.102670560860624) * x9 + (-0.164024040633049) * x10 + (-0.083898353430923) * x11 + (-0.162123114609442) * x12 + (0.066660037274251) * x13 + (-0.195338471300880) * x14)
+float a4 = math.max(0.0, (-0.213084197738562) + (-0.012152430881346) * x0 + (-0.047007160791418) * x1 + (0.065491535992444) * x2 + (-0.122364446793327) * x3 + (-0.001502364286605) * x4 + (-0.107113895278093) * x5 + (-0.136696120930802) * x6 + (0.031394039085647) * x7 + (-0.021727723825137) * x8 + (0.029015598576963) * x9 + (-0.045044506962783) * x10 + (0.026843795261180) * x11 + (-0.093091245606396) * x12 + (-0.048890286826912) * x13 + (-0.004429753815297) * x14)
+float a5 = math.max(0.0, (-0.157455828716704) + (-0.062724595596409) * x0 + (-0.034682119872871) * x1 + (-0.116932178459016) * x2 + (-0.076052295507938) * x3 + (0.184382260091688) * x4 + (0.025076496402237) * x5 + (-0.049099296751115) * x6 + (-0.060808332268217) * x7 + (-0.029815654540501) * x8 + (0.045794687722681) * x9 + (-0.019514129018086) * x10 + (-0.008157792926911) * x11 + (0.005464775120291) * x12 + (-0.050826484373007) * x13 + (0.015935964695114) * x14)
+float a6 = math.max(0.0, (0.173523205982127) + (-0.081434530022222) * x0 + (-0.267775407533383) * x1 + (0.083385349223627) * x2 + (-0.135520237245620) * x3 + (-0.022605442880643) * x4 + (-0.109663205481411) * x5 + (0.078475913224843) * x6 + (-0.069189508014416) * x7 + (-0.013663181043342) * x8 + (0.064885072895718) * x9 + (0.054364648821871) * x10 + (-0.014230609652157) * x11 + (0.091743856633490) * x12 + (-0.055193768853056) * x13 + (0.035989338122295) * x14)
+float a7 = math.max(0.0, (-0.029898252465308) + (0.016972974851872) * x0 + (-0.054411633814795) * x1 + (-0.122481876346473) * x2 + (0.028816425041991) * x3 + (0.101014296953869) * x4 + (0.292673686191579) * x5 + (-0.039216354583680) * x6 + (0.010537151931871) * x7 + (-0.024627026224491) * x8 + (0.013829845418033) * x9 + (0.024076268898760) * x10 + (0.061969002526601) * x11 + (0.094732466673299) * x12 + (-0.026477375070608) * x13 + (0.000360885985678) * x14)
+float a8 = math.max(0.0, (-0.067175518118541) + (0.000000228745329) * x0 + (0.000001966145606) * x1 + (0.000016448048673) * x2 + (-0.000027506141857) * x3 + (-0.000141921105643) * x4 + (-0.000028101609512) * x5 + (-0.000005211255099) * x6 + (-0.000003178208054) * x7 + (-0.000008002916577) * x8 + (0.000000351937991) * x9 + (-0.000102221736616) * x10 + (0.000002297331392) * x11 + (-0.000050981624663) * x12 + (-0.000047169267732) * x13 + (-0.000025716541912) * x14)
+float a9 = math.max(0.0, (-0.057954192541282) + (0.132905964757157) * x0 + (0.018746801844052) * x1 + (0.089566949496292) * x2 + (0.080630690974618) * x3 + (-0.209561617862068) * x4 + (0.063356352448966) * x5 + (-0.436829901378814) * x6 + (-0.190039602436184) * x7 + (-0.342956306317208) * x8 + (0.023153583269228) * x9 + (-0.081899331079704) * x10 + (-0.085763605220528) * x11 + (-0.033663869696559) * x12 + (0.201446085408663) * x13 + (0.065405464775716) * x14)
+float a10 = math.max(0.0, (-0.103166005427930) + (-0.172254793132689) * x0 + (-0.068442171651397) * x1 + (0.086860836433863) * x2 + (0.027591566897886) * x3 + (0.053407165645394) * x4 + (-0.074314891513660) * x5 + (-0.303890250737074) * x6 + (0.071343690664615) * x7 + (-0.106511216958989) * x8 + (-0.053763554235630) * x9 + (0.075542079074706) * x10 + (0.004501150743781) * x11 + (-0.077454320891212) * x12 + (0.021166923643706) * x13 + (0.058716024016634) * x14)
+float a11 = math.max(0.0, (0.163639560347638) + (0.028337483715827) * x0 + (-0.058922854565781) * x1 + (0.135596147676916) * x2 + (-0.110332187483815) * x3 + (0.042910417913557) * x4 + (-0.038140671344063) * x5 + (0.002694890584205) * x6 + (-0.035692946560243) * x7 + (0.028151483323076) * x8 + (-0.113707230667475) * x9 + (-0.057188042102855) * x10 + (-0.036288547445231) * x11 + (-0.048517484348245) * x12 + (-0.131627283012294) * x13 + (-0.145569918144834) * x14)
+float raw = sig((-0.123074566713945) + (0.287039318881331) * a0 + (0.114575942904940) * a1 + (-0.360049945405561) * a2 + (-0.290320640041698) * a3 + (0.205220931287928) * a4 + (0.234643624698404) * a5 + (0.272493822635734) * a6 + (0.266668612529935) * a7 + (0.013954383698695) * a8 + (-0.600614139004082) * a9 + (-0.334451587858923) * a10 + (0.267132012842479) * a11)
+float prob = sig((0.124028793842644) + (0.385357832591849) * 10.0 * (raw - 0.5))
+bool ready = bar_index >= 500 and time + 3600000 >= 1735689600000 and time - time[199] == 716400000 and not na(prob)
+var int orderBar = na
+var float lockedP = na
+bool setup = false
+bool enterNow = false
+bool exitNow = false
+if barstate.isconfirmed and showResearch and eligible
+    if not na(orderBar) and bar_index == orderBar + 7
+        exitNow := true
+        strategy.close("Paper", comment="SELL")
+        alert("PAPER SELL " + syminfo.tickerid + " | 6h elapsed", alert.freq_once_per_bar_close)
+        orderBar := na
+    if not na(orderBar) and bar_index == orderBar + 1
+        enterNow := true
+        strategy.entry("Paper", strategy.long, comment="BUY")
+        alert("PAPER BUY " + syminfo.tickerid + " | P(net gain) " + str.tostring(lockedP * 100, "#.0") + "% | exit after 6h", alert.freq_once_per_bar_close)
+    if na(orderBar) and ready and prob >= 0.50
+        setup := true
+        orderBar := bar_index
+        lockedP := prob
+plot(ready ? prob * 100 : na, "Net probability", display=display.data_window)
+plotshape(setup, title="Watch", style=shape.circle, location=location.belowbar, color=color.orange, size=size.tiny)
+plotshape(enterNow, title="Buy", text="BUY", style=shape.labelup, location=location.belowbar, color=color.teal, textcolor=color.white)
+plotshape(exitNow, title="Sell", text="SELL", style=shape.labeldown, location=location.abovebar, color=color.maroon, textcolor=color.white)
+var table statusBox = table.new(position.top_right, 1, 2)
+if barstate.islast
+    table.cell(statusBox, 0, 0, "RESEARCH ONLY | NOT VALIDATED", bgcolor=color.maroon, text_color=color.white)
+    table.cell(statusBox, 0, 1, ready ? "P(net gain, 6h) " + str.tostring(prob*100,"#.0") + "%" : "Warm up: 501 hourly bars", bgcolor=color.black, text_color=color.white)

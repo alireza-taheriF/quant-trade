@@ -2,7 +2,7 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, claude/phase2-risk-infra]
   pull_request:
 
 jobs:
@@ -18,6 +18,19 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt
       - run: python -m pytest -v
+
+  quant-research:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/quant-engine
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r research/requirements.txt pytest
+      - run: python -m pytest -v eventflow forward tests/test_probability.py
 
   data-pipeline:
     runs-on: ubuntu-latest

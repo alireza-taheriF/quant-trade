@@ -116,8 +116,8 @@ def store(conn, items: list[NewsItem]) -> list[ScoredNews]:
 def load_recent(conn, hours: int = 72) -> list[ScoredNews]:
     with conn.cursor() as cur:
         cur.execute(
-            """SELECT published_at, title, summary, source, url, event, direction, severity, confidence, coins
-                 FROM news_items WHERE event IS NOT NULL AND published_at > NOW() - make_interval(hours => %s)""",
+            """SELECT GREATEST(published_at,seen_at), title, summary, source, url, event, direction, severity, confidence, coins
+                 FROM news_items WHERE event IS NOT NULL AND GREATEST(published_at,seen_at) <= NOW() AND published_at > NOW() - make_interval(hours => %s)""",
             (hours,),
         )
         rows = cur.fetchall()

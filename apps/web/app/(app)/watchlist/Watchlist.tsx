@@ -25,7 +25,7 @@ const ALERT_KINDS = {
   MACD_CROSS: "کراس MACD",
   SMA_CROSS: "کراس SMA ۵۰/۲۰۰",
   NEWS_SHOCK: "خبر مهم (شوک خبری)",
-  SIGNAL: "سیگنال جدید ربات",
+  SIGNAL: "پیش‌بینی آزمایشی ۴ ساعته (BTC، ETH، SOL)",
 } as const;
 type AlertKind = keyof typeof ALERT_KINDS;
 
@@ -52,14 +52,23 @@ export function Watchlist() {
   const [alerts, setAlerts] = useState<ServerAlert[]>([]);
   const [events, setEvents] = useState<ServerEvent[]>([]);
   const [alertFor, setAlertFor] = useState<string | null>(null);
+  type Forecast = { asof: string; "4": { up: number; low: number; median: number; high: number } };
+  const [predictions, setPredictions] = useState<Record<string, Forecast>>({});
   const list = account.watchlist;
   const bySym = useMemo(() => Object.fromEntries(coins.map((c) => [c.symbol, c])), [coins]);
 
   const loadServer = useCallback(async () => {
     if (mode !== "live") return;
     const r = await fetch("/api/watchlist", { cache: "no-store" });
-    if (!r.ok) return;
+    if (!r.ok) { setPredictions({}); return; }
     const j = (await r.json()) as { alerts: ServerAlert[]; events: ServerEvent[] };
+    const snapshots = (j as { snapshots?: {symbol:string; timeframe:string; states:{forecast?:Forecast}}[] }).snapshots ?? [];
+    const current: Record<string, Forecast> = {};
+    for (const snap of snapshots) {
+      const f = snap.states.forecast;
+      if (f && snap.timeframe === "1h" && Date.now() >= Date.parse(f.asof) && Date.now()-Date.parse(f.asof)<3600000) current[snap.symbol] = f;
+    }
+    setPredictions(current);
     setAlerts(j.alerts);
     setEvents(j.events);
   }, [mode]);
@@ -155,12 +164,14 @@ export function Watchlist() {
                 <th className="p-3 text-start">بولینگر</th>
                 <th className="p-3 text-start">ایچیموکو</th>
                 <th className="p-3 text-start">روند SMA</th>
+                <th className="p-3 text-start">رشد ۴ ساعته · میانه و بازه ۸۰٪ (آزمایشی)</th>
                 <th className="p-3 text-start">هشدار</th>
                 <th className="p-3" />
               </tr>
             </thead>
             <tbody>
               {list.map((s) => {
+                const f = mode === "live" && predictions[s] && Date.now()-Date.parse(predictions[s].asof)<3600000 ? predictions[s]["4"] : undefined;
                 const r = rows[s];
                 const coin = bySym[s];
                 const cs = r?.candles;
@@ -186,6 +197,7 @@ export function Watchlist() {
                     <td className="p-3"><StateBadge s={r?.st?.bollinger} /></td>
                     <td className="p-3"><StateBadge s={r?.st?.ichimoku} /></td>
                     <td className="p-3"><StateBadge s={r?.st?.smaTrend} /></td>
+                    <td className="num p-3" dir="ltr">{f ? <>{fmtPct(f.up*100,1,false)} · {fmtPrice(f.median)}<br/>{fmtPrice(f.low)} – {fmtPrice(f.high)}</> : "—"}</td>
                     <td className="p-3">
                       <button className="flex items-center gap-1 text-muted hover:text-ink disabled:opacity-40" disabled={mode !== "live"} onClick={() => setAlertFor(s)}>
                         <Bell size={15} /> {nAlerts ? faNum(nAlerts) : ""}
@@ -272,7 +284,7 @@ function AlertModal({ symbol, price, onClose, onSave }: { symbol: string | null;
           {(Object.keys(ALERT_KINDS) as AlertKind[]).map((k) => <option key={k} value={k}>{ALERT_KINDS[k]}</option>)}
         </select>
         {needsValue && <NumberField label={kind.startsWith("PRICE") ? "قیمت (USDT)" : "مقدار RSI"} value={value} onChange={setValue} />}
-        {!kind.startsWith("PRICE") && kind !== "NEWS_SHOCK" && (
+        {!kind.startsWith("PRICE") && kind !== "NEWS_SHOCK" && kind !== "SIGNAL" && (
           <Segmented value={tf} onChange={setTf} options={(Object.keys(TF_FA) as TF[]).map((k) => ({ value: k, label: TF_FA[k] }))} />
         )}
         <p className="text-xs text-muted">هشدار فقط وقتی شرط «تازه» برقرار شود فرستاده می‌شود (عبور، نه تکرار)، و با فاصله حداقل ۶۰ دقیقه برای همان قانون.</p>
@@ -280,7 +292,7 @@ function AlertModal({ symbol, price, onClose, onSave }: { symbol: string | null;
           className="w-full"
           onClick={async () => {
             const params = kind.startsWith("PRICE") ? { price: Number(value) } : kind.startsWith("RSI") ? { value: Number(value) } : {};
-            if (await onSave({ action: "addAlert", symbol, kind, timeframe: tf, params })) onClose();
+            if (await onSave({ action: "addAlert", symbol, kind, timeframe: kind === "SIGNAL" ? "1h" : tf, params })) onClose();
           }}
         >
           ذخیره هشدار

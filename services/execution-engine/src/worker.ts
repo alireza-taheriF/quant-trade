@@ -193,6 +193,7 @@ export async function makeVenueFactory(query: Query, masterKeyHex: string) {
   return async (bot: import("./runner").Bot) => {
     // VT20: حساب Paper دقیقاً با نقد برابر بودجه شروع می‌شود تا دفتر و حساب قابل تطبیق باشند
     if (bot.exec_mode === "PAPER") return paperVenue(query, bot, feedFor(bot.market_type), bot.strategy_key === "VT20" ? Number(bot.capital_budget_usdt) : initialCash);
+    if (process.env.ALLOW_REAL_ORDERS !== "1") throw new Error("LIVE_TRADING_DISABLED");
     if (!bot.exchange_key_id) throw new Error("LIVE_BOT_WITHOUT_EXCHANGE_KEY");
     const { rows } = await query(`SELECT * FROM exchange_api_keys WHERE id = $1 AND user_id = $2 AND is_active`, [bot.exchange_key_id, bot.follower_id]);
     if (!rows[0]) throw new Error("EXCHANGE_KEY_NOT_ACTIVE");
@@ -220,7 +221,7 @@ export async function runOneShot(): Promise<number> {
   await pg.connect();
   try {
     const deps: Deps = { query: (s, p) => pg.query(s, p as unknown[]), masterKeyHex: process.env.MASTER_KEY_HEX ?? "" };
-    await processPanicRequests(deps);
+    if (process.env.ALLOW_REAL_ORDERS === "1") await processPanicRequests(deps);
     await verifyPendingKeys(deps);
     const { runOnce } = await import("./runner");
     const res = await runOnce({ query: deps.query, venueFor: await makeVenueFactory(deps.query, deps.masterKeyHex), notify: telegramNotifier(deps.query) });
@@ -244,7 +245,7 @@ export async function main(): Promise<void> {
     if (busy) return;
     busy = true;
     try {
-      await processPanicRequests(deps); // اولویت با بستن
+      if (process.env.ALLOW_REAL_ORDERS === "1") await processPanicRequests(deps); // اولویت با بستن
       await verifyPendingKeys(deps);
     } catch (e) {
       console.error("worker tick failed", e);

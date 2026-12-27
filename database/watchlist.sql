@@ -89,3 +89,12 @@ CREATE TABLE IF NOT EXISTS news_items (
 );
 CREATE INDEX IF NOT EXISTS news_items_time_idx ON news_items(published_at DESC);
 CREATE INDEX IF NOT EXISTS news_items_event_idx ON news_items(event, published_at DESC);
+
+CREATE TABLE IF NOT EXISTS research_forecasts (
+    symbol VARCHAR(20) NOT NULL,
+    asof TIMESTAMPTZ NOT NULL,
+    model TEXT NOT NULL,
+    payload JSONB NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+    PRIMARY KEY (symbol,asof,model)
+);

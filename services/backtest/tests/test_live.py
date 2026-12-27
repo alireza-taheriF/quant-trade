@@ -46,3 +46,12 @@ def test_spec_is_locked_config():
     assert spec["status"] == "approved" and len(sha) == 64
     assert (cfg.lookback, cfg.rebalance, cfg.top_k, cfg.target_vol, cfg.trail_atr, cfg.band) == (14, 7, 10, 0.20, 3.0, 0.02)
     assert spec["strategy"]["regime_confirm_days"] == 3 and len(spec["strategy"]["symbols_frozen"]) == 101
+
+
+def test_missing_downloads_count_against_coverage(tmp_path):
+    st = _store(tmp_path, ["BTC"], "2024-06-19")
+    day = pd.Timestamp("2024-06-20", tz="UTC")
+    u = dict(top_n=100, min_volume_usd=2e7, min_history_days=90)
+    for names in (["BTC", "ETH", "SOL"], ["ETH"]):
+        m = live.load_daily(st, names, "2024-01-01", day, u)
+        assert not live.data_complete(m, day)[0]

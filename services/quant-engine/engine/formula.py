@@ -191,6 +191,8 @@ def generate_signal(
         "total_score": total_score,
         # confidence_score همان نرخ برد واقعی است (برای سازگاری نام قبلی حفظ شده)
         "confidence_score": confidence_score,
+        "confidence_kind": "historical_tp1_before_stop",
+        "forecast_probability_up": None,
         "win_rate_pct": win_rate,
         "win_rate_samples": win_n,
         "win_rate_window": table_window(),

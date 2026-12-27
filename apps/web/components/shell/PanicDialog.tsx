@@ -23,7 +23,13 @@ export function PanicDialog({ open, onClose }: { open: boolean; onClose: () => v
   const run = async () => {
     if (mode === "live") {
       const r = await act("panic", { pauseBots });
-      toast(r.ok ? "دستور توقف اضطراری با بالاترین اولویت ثبت شد؛ نتیجه هر نماد در رویدادها می‌آید." : "ثبت نشد؛ دوباره تلاش کنید.", r.ok ? "ok" : "err");
+      if (r.ok) {
+        toast(r.data?.panicId
+          ? "دستور توقف اضطراری ثبت شد؛ نتیجه هر نماد در رویدادها می‌آید."
+          : "ربات‌ها متوقف شدند. ارسال سفارش به صرافی غیرفعال است.", "ok");
+      } else {
+        toast(r.error === "live_trading_disabled" ? "ارسال سفارش به صرافی غیرفعال است." : "ثبت نشد؛ دوباره تلاش کنید.", "err");
+      }
       setConfirm("");
       onClose();
       return;
@@ -61,7 +67,7 @@ export function PanicDialog({ open, onClose }: { open: boolean; onClose: () => v
       }
     >
       <p className="text-sm leading-7 text-muted">
-        همه <b className="text-ink">{faNum(n)}</b> پوزیشن باز ربات‌ها روی همه صرافی‌های متصل، با سفارش بازار و
+        وقتی ارسال سفارش به صرافی فعال باشد، همه <b className="text-ink">{faNum(n)}</b> پوزیشن باز ربات‌ها روی همه صرافی‌های متصل، با سفارش بازار و
         <span className="num mx-1 rounded bg-surface-2 px-1">reduceOnly</span>
         بسته می‌شوند و سفارش‌های حد سود و ضرر باقی‌مانده لغو می‌شوند.
       </p>
