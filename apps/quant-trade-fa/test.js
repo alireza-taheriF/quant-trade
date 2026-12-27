@@ -72,6 +72,10 @@ test('owner restricted, agreement required, cross-origin submissions blocked',as
  assert.equal((await ask('root')).setup,true)
  await ask('root','register',account,401)
  const auth={email:env.OWNER_EMAIL,password:'example-password-123'}
+ assert.equal((await ask('root')).email,env.OWNER_EMAIL)
+ assert.match((await ask('root','unlock',{...auth,email:'other@example.test'},400)).error,/ایمیل/)
+ assert.match((await ask('root','unlock',{...auth,password:'short'},400)).error,/رمز شخصی/)
+ assert.equal((await ask('root')).setup,true)
  await ask('root','unlock',{...auth,repeat:auth.password})
  await ask('root','logout',{})
  await ask('root','config',{},401)

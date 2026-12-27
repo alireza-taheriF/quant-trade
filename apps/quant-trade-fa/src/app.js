@@ -94,7 +94,7 @@ async function join(){
  await load()
  if(user.locked){
   const init=user.setup
-  modal(init?'تعیین رمز شخصی':'ورود به حساب',form('unlock','<p>ایمیل حساب تأییدشده و رمز شخصی این سایت را وارد کن. این رمز باید با رمز حساب ChatGPT متفاوت باشد.</p>'+field('ایمیل','email','type="email" dir="ltr"')+field('رمز شخصی · حداقل ۱۲ کاراکتر','password','type="password" dir="ltr" minlength="12" maxlength="128"')+(init?field('تکرار رمز','repeat','type="password" dir="ltr"'):' '),init?'ذخیره رمز و ادامه':'ورود'))
+  modal(init?'تعیین رمز شخصی':'ورود به حساب',form('unlock','<p>'+(init?'برای اولین ورود یک رمز مخصوص این سایت بساز. از رمز ChatGPT استفاده نکن.':'رمز شخصی همین سایت را وارد کن.')+'</p><label>ایمیل تأییدشده<input type="text" dir="ltr" readonly autocomplete="username" value="'+esc(user.email)+'"></label>'+field('رمز شخصی · حداقل ۱۲ کاراکتر','password','type="password" dir="ltr" minlength="12" maxlength="128"')+(init?field('تکرار رمز','repeat','type="password" dir="ltr"'):' '),init?'ذخیره رمز و ادامه':'ورود'))
   return
  }
  if(user.guest){modal('ورود به کوانت‌ترید','<p>با حساب خود وارد شو تا مشخصات عضویت و امضا ثبت شود.</p><a class="primary" target="_top" href="/signin-with-chatgpt?returnTo=%2F%23register">ورود با ChatGPT</a>');return}
@@ -287,7 +287,7 @@ document.addEventListener('submit',async e=>{
  button.disabled=true;busy=true
  const error=f.querySelector('[role=alert]');error.textContent=''
  try{
-  if(op==='unlock'){await api('unlock',b);$('modal').close();$('content').replaceChildren();await join();return}
+  if(op==='unlock'){await api('unlock',{...b,email:user.email});$('modal').close();$('content').replaceChildren();await join();return}
   if(op==='register'){b.accept=!!b.accept;b.version=version}
   if(op==='invoice')b.plan=+b.plan
   if(op==='connect')b.consent=!!b.accept
