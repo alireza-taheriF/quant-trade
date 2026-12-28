@@ -13,6 +13,7 @@ export async function gateway(req,env,handle){
  const path='/api/'+op
  const headers={'content-type':'application/json',origin,cookie:'__Host-qt='+session}
  const request=()=>new Request(origin+path,{method:'POST',headers,body:JSON.stringify(body)})
+ if(op==='scanalert')headers['x-qt-scan']='internal'
  if(op==='unlock'){
   const email=String(body.email||'').trim().toLowerCase()
   const a=await row(db,'SELECT m.uid FROM members m JOIN owner_access a ON a.uid=m.uid WHERE lower(m.email)=?',email)

@@ -32,7 +32,7 @@ export async function advise(level,s,i,get){
   if(a.trend!==b.trend)result.action='wait'
  }
  must(result.until>Date.now(),'کندل جدید بسته شد. تحلیل را تکرار کن.',503)
- if(level>=2&&result.action==='entry'){
+ if(result.action==='entry'){
   result.stop=a.price-1.5*atr
   result.target=a.price+3*atr
  }

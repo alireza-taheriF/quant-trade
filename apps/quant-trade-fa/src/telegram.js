@@ -93,6 +93,15 @@ async function processUpdate(env,token,chat,u){
  if(!m||m.chat.type!=='private'||m.from?.is_bot||String(m.chat.id)!==String(m.from?.id))return
  const id=String(m.chat.id),label='ارتباط مستقیم با پشتیبان'
  const send=(text,extra={})=>tg(token,'sendMessage',{chat_id:id,text,...extra})
+ if(m.text==='/stop'){
+  await run(db,'DELETE FROM alerts WHERE chat=?',id)
+  return send('هشدارهای این چت قطع شد.')
+ }
+ const code=m.text?.match(/^\/start qt_([a-f0-9-]{36})$/)?.[1]
+ if(code){
+  const r=await run(db,'UPDATE OR IGNORE alerts SET chat=?,code=NULL WHERE code=? AND expires>?',id,code,Date.now())
+  return send(r.meta.changes?'هشدارهای اسکن فعال شد. برای قطع /stop را بفرست.':'لینک منقضی یا استفاده شده است یا چت قبلاً متصل شده. برای قطع اتصال قبلی /stop را بفرست.')
+ }
  if(['/start','/menu','/cancel'].includes(m.text)){
   await run(db,'DELETE FROM support_state WHERE chat=?',id)
   return send('کوانت‌ترید · یک گزینه انتخاب کن.',{reply_markup:menu(id===chat)})
@@ -140,4 +149,38 @@ export async function hook(env,u,secret){
  await run(env.DB,'INSERT OR IGNORE INTO tg_seen VALUES(?,?)',key,Date.now())
  await run(env.DB,'DELETE FROM tg_seen WHERE received<?',Date.now()-172800000)
  return {ok:true}
+}
+
+export async function alertSettings(env,uid,action){
+ const db=env.DB
+ if(action==='off'){
+  await run(db,'DELETE FROM alerts WHERE uid=?',uid)
+  return {linked:false}
+ }
+ if(action==='status')return {linked:!!(await row(db,'SELECT chat FROM alerts WHERE uid=?',uid))?.chat}
+ must(action==='link')
+ const config=await row(db,'SELECT cipher FROM settings WHERE id=?',1)
+ must(config,'ربات تنظیم نشده است.',503)
+ const {token}=await seal(env,config.cipher,true)
+ const bot=await tg(token,'getMe')
+ must(/^[A-Za-z0-9_]+$/.test(bot.username))
+ const code=crypto.randomUUID()
+ await run(db,'INSERT OR REPLACE INTO alerts(uid,code,expires) VALUES(?,?,?)',uid,code,Date.now()+600000)
+ return {url:'https://t.me/'+bot.username+'?start=qt_'+code}
+}
+export async function sendAlert(env,uid,signals){
+ const db=env.DB,now=Date.now()
+ const a=await row(db,'SELECT * FROM alerts WHERE uid=?',uid)
+ if(!a?.chat||!signals.length)return false
+ const claim=await run(db,'UPDATE alerts SET last_sent=? WHERE uid=? AND chat=? AND last_sent<?',now,uid,a.chat,now-240000)
+ if(!claim.meta.changes)return false
+ try{
+  const {token}=await seal(env,(await row(db,'SELECT cipher FROM settings WHERE id=?',1)).cipher,true)
+  const lines=signals.map(x=>x.symbol+'/USDT · '+(x.action==='entry'?'بررسی ورود':'بررسی خروج')+' · '+x.price)
+  await tg(token,'sendMessage',{chat_id:a.chat,text:'اسکن ساعتی کوانت‌ترید\n'+lines.join('\n'),reply_markup:menu(false)})
+  return true
+ }catch(e){
+  await run(db,'UPDATE alerts SET last_sent=0 WHERE uid=? AND last_sent=?',uid,now)
+  throw e
+ }
 }

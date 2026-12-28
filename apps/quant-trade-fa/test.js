@@ -115,25 +115,26 @@ test('monthly receipt and duplicate approval are idempotent',async()=>{
  const until=(await ask('alice')).profile.expires
  const quote=await ask('alice','quote',{plan:1,days:30})
  assert.equal(quote.rate,200000)
- assert.equal((await ask('alice','quote',{plan:3,days:365})).amount,288000000)
+ assert.equal((await ask('alice','quote',{plan:3,days:365})).amount,170880000)
  await ask('alice','invoice',{quote:quote.id,plan:2,ref:'۱۲۳۴۵'},409)
  await ask('alice','invoice',{quote:quote.id,plan:1,ref:'۱۲۳۴۵',amount:1})
  const inv=(await ask('alice')).invoice
- assert.equal(inv.amount,5000000);assert.equal(inv.status,'pending')
+ assert.equal(inv.amount,3800000);assert.equal(inv.status,'pending')
  callback(inv.id);callback(inv.id)
  await ask('alice','sync',{})
  const me=await ask('alice')
  assert.equal(me.level,1);assert.equal(me.profile.expires,until+month)
  await ask('alice','invoice',{quote:quote.id,plan:1,ref:'12345'},409)
  await ask('alice','research',{},403)
- await ask('alice','open',{symbol:'DOGE',amount:50},403)
+ await ask('alice','open',{symbol:'TRX',amount:50},403)
 })
 test('price freshness, per-user access, position limits, net P&L, close after expiry',async()=>{
  const b={symbol:'BTC',amount:100}
  stale=true;await ask('alice','open',b,503);stale=false
  await ask('alice','open',b)
  await ask('alice','open',{...b,symbol:'ETH'})
- await ask('alice','open',{...b,symbol:'SOL'},409)
+ await ask('alice','open',{...b,symbol:'SOL'})
+ await ask('alice','open',{...b,symbol:'ADA'},409)
  const {id}= (await ask('alice')).trades.find(t=>t.symbol==='BTC')
  await ask('root','close',{id},409)
  await run(env.DB,'UPDATE members SET expires=? WHERE uid=?',1,'alice')
@@ -206,7 +207,7 @@ test('expired quote blocked, annual duration and spot access enforced',async()=>
  const valid=await ask('alice','quote',{plan:2,days:365})
  await ask('alice','invoice',{quote:valid.id,plan:2,ref:'998877'})
  const inv=(await ask('alice')).invoice,now=Date.now()
- assert.equal(inv.amount,124800000)
+ assert.equal(inv.amount,94080000)
  assert.ok(await resolve(env.DB,inv.id,true,now))
  assert.equal((await ask('alice')).profile.expires,now+365*24*H)
 })
@@ -270,9 +271,9 @@ test('robot enforces tiers, rejects gaps and stale data, ignores open candle, re
    return [now-(70-j)*ms,p,p+1,p-1,p,10]
   })}
  }
- for(const args of [[0,'BTC','1h'],[1,'ADA','1h'],[1,'BTC','15m'],[2,'BTC','1d'],[2,'PEPE','1h']])await assert.rejects(advise(...args,sample),{status:403})
+ for(const args of [[0,'BTC','1h'],[1,'TRX','1h'],[1,'BTC','15m'],[2,'BTC','1d'],[2,coins[30],'1h']])await assert.rejects(advise(...args,sample),{status:403})
  const get=i=>sample(i)
- assert.equal((await advise(1,'BTC','1h',get)).stop,undefined)
+ assert.ok((await advise(1,'BTC','1h',get)).stop>0)
  const a=await advise(2,'BTC','15m',get)
  assert.ok(a.action==='entry'&&a.target>a.price&&a.price>a.stop)
  assert.equal(a.price,172)
@@ -308,5 +309,30 @@ test('webhook activation and paid plan visible to same Vercel session, including
   const paid=await read()
   assert.equal(paid.level,3);assert.equal(paid.invoice.status,'paid')
   assert.equal(paid.profile.expires,pending.profile.expires+month)
+ }finally{globalThis.fetch=old}
+})
+test('private scan alerts require opt-in and suppress repeat notifications',async()=>{
+ const old=globalThis.fetch
+ let secret,deliveries=0
+ try{
+  globalThis.fetch=async(url,opt)=>{
+   const b=JSON.parse(opt.body)
+   if(b.secret_token)secret=b.secret_token
+   if(b.text?.includes('اسکن ساعتی')){assert.equal(b.chat_id,'77777');deliveries++}
+   return Response.json({ok:true,result:{username:'qt_test_bot'}})
+  }
+  await bridge('install-bot')
+  const {session}=await bridge('unlock',{email:'trial@example.test',password:'example-password-123'})
+  const link=await bridge('alerts',{action:'link'},session)
+  const code=new URL(link.url).searchParams.get('start')
+  const data={signals:[{symbol:'BTC',action:'entry',price:100}]}
+  assert.equal((await bridge('scanalert',data,session)).sent,false)
+  await bridge('telegram',{update_id:41,message:{text:'/start '+code,chat:{type:'private',id:77777},from:{id:77777}}},'',secret)
+  assert.equal((await bridge('alerts',{action:'status'},session)).linked,true)
+  await bridge('scanalert',data,session)
+  await bridge('scanalert',data,session)
+  assert.equal(deliveries,1)
+  await bridge('alerts',{action:'off'},session)
+  assert.equal((await bridge('alerts',{action:'status'},session)).linked,false)
  }finally{globalThis.fetch=old}
 })

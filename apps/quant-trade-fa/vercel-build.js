@@ -17,6 +17,7 @@ for(const name of ['FONT-LICENSE','ICON-LICENSE'])copyFileSync(name,root+'/publi
 const worker=read('src/worker.js','utf8')
 const prices=worker.slice(worker.indexOf('const feeds='),worker.indexOf('async function handle('))
 const entry=`import {coins} from './terms.js'
+import {insights} from './insights.js'
 import {advise} from './advice.js'
 import {must,row,run} from './logic.js'
 import {dollar} from './rate.js'
@@ -27,16 +28,27 @@ const db={prepare(){return {bind(name,time,payload){return {
  run(){cache.set(name,{time,payload})}
 }}}}}
 export default async function handler(req,res){
- if(req.method!=='GET')return res.status(405).end()
  const u=new URL(req.url,'https://localhost')
+ const scanning=u.pathname==='/api/advice'&&u.searchParams.get('mode')==='scan'
+ if(scanning?(req.method!=='POST'||req.headers.origin!=='https://quant-trade-fa.vercel.app'||!req.headers['content-type']?.startsWith('application/json')):req.method!=='GET')return res.status(405).end()
  try{
  if(u.pathname==='/api/advice'){
   res.setHeader('Cache-Control','private, no-store')
   const session=req.cookies?.['__Host-qt']
   must(session,'ابتدا وارد حساب شوید.',401)
-  const r=await fetch('https://quant-trade-fa.orderlymite32768.chatgpt.site/api/gateway',{method:'POST',redirect:'error',headers:{'OAI-Sites-Authorization':'Bearer '+process.env.QT_SERVICE,'X-QT-Server':'1','Content-Type':'application/json'},body:JSON.stringify({op:'me',session}),signal:AbortSignal.timeout(10000)})
+  const gateway=(op,body)=>fetch('https://quant-trade-fa.orderlymite32768.chatgpt.site/api/gateway',{method:'POST',redirect:'error',headers:{'OAI-Sites-Authorization':'Bearer '+process.env.QT_SERVICE,'X-QT-Server':'1','Content-Type':'application/json'},body:JSON.stringify({op,session,body}),signal:AbortSignal.timeout(10000)})
+  const r=await gateway('me')
   must(r.ok,'بررسی دسترسی انجام نشد.',503)
   const {level}=await r.json()
+  if(u.searchParams.has('mode')){
+   const notify=async signals=>{
+    try{
+     const response=await gateway('scanalert',{signals})
+     return response.ok?(await response.json()).sent:null
+    }catch{return null}
+   }
+   return res.status(200).json(await insights(level,u.searchParams,(i,s)=>market(db,i,s),req.body?.notify===true?notify:null))
+  }
   return res.status(200).json(await advise(level,u.searchParams.get('s'),u.searchParams.get('i'),(i,s)=>market(db,i,s)))
  }
  const result=u.pathname==='/api/dollar'?await dollar():await market(db,u.searchParams.get('i')||'1h',u.searchParams.get('s')||'BTC')
