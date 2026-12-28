@@ -23,12 +23,7 @@ function line(values,w,h){
  let min=Math.min(...values),max=Math.max(...values)
  return values.map((n,i)=>[i*w/(values.length-1),h-(n-min)/(max-min||1)*h])
 }
-function draw(){
- const t=market.ticks[symbol],a=market.candles
- $('asset').innerHTML=token(symbol)+'<div><b>'+symbol+' / USDT</b><small>'+names[coins.indexOf(symbol)]+'</small></div>'
- $('price').textContent=en(t.p)
- $('change').textContent=pct(t.change);$('change').className=color(t.change)
- $('feed').innerHTML=market.archive?'آرشیو · '+new Date(t.at).toLocaleDateString('fa-IR'):'<span class="up">●</span> '+market.source+' · نقدی'
+function candleChart(a,interval,candle){
  let hi=Math.max(...a.map(v=>+v[2])),lo=Math.min(...a.map(v=>+v[3])),scale=v=>10+168*(hi-v)/(hi-lo||1),X=i=>i*421/(a.length-1)+3,pts=a.map((r,i)=>[X(i),scale(+r[4])]),str=pts.map(p=>p.join(',')).join(' '),end=pts.at(-1),vmax=Math.max(...a.map(x=>+x[5]))
  let html='<svg viewBox="0 0 500 233"><defs><linearGradient id="lg" x2="0" y2="1"><stop stop-color="#26cca0" stop-opacity=".48"/><stop offset="1" stop-color="#106550" stop-opacity="0"/></linearGradient></defs>'
  for(let i=0;i<5;i++){
@@ -41,7 +36,15 @@ function draw(){
  if(candle)html+='<path stroke="'+c+'" d="M'+x+' '+scale(v[2])+'V'+scale(v[3])+'"/><rect x="'+(x-1.6)+'" y="'+Math.min(y,z)+'" width="3.2" height="'+Math.max(1,Math.abs(y-z))+'" fill="'+c+'"/>'
  html+='<path stroke="'+c+'" stroke-width="3" opacity=".42" d="M'+x+' 201v-'+(+v[5]/vmax*31)+'"/><rect x="'+(x-2.6)+'" width="5.2" height="205" fill="transparent"><title>'+new Date(v[0]).toLocaleString('fa-IR')+' · '+en(v[4])+' USDT</title></rect>'
  })
- $('graph').innerHTML=html+'</svg>'
+ return html+'</svg>'
+}
+function draw(){
+ const t=market.ticks[symbol],a=market.candles
+ $('asset').innerHTML=token(symbol)+'<div><b>'+symbol+' / USDT</b><small>'+names[coins.indexOf(symbol)]+'</small></div>'
+ $('price').textContent=en(t.p)
+ $('change').textContent=pct(t.change);$('change').className=color(t.change)
+ $('feed').innerHTML=market.archive?'آرشیو · '+new Date(t.at).toLocaleDateString('fa-IR'):'<span class="up">●</span> '+market.source+' · نقدی'
+ $('graph').innerHTML=candleChart(a,interval,candle)
  $('intervals').innerHTML=['15m','1h','4h','1d'].map((k,i)=>btn('interval',['۱۵ دقیقه','۱ ساعت','۴ ساعت','۱ روز'][i],k===interval?'chosen':'',k)).join('')
  $('coins').innerHTML=coins.slice(0,5).map(s=>{
  let q=market.ticks[s];if(!q)return '';let points=line(archive[s].slice(-30).map(v=>v[4]),55,23)
@@ -115,7 +118,15 @@ async function join(signup=false){
   return
  }
  if(user.guest){modal('ورود به کوانت‌ترید','<p>با حساب خود وارد شو تا مشخصات عضویت و امضا ثبت شود.</p><a class="primary" target="_top" href="/signin-with-chatgpt?returnTo=%2F%23register">ورود با ChatGPT</a>');return}
- if(user.profile){history.replaceState(null,'','#dashboard');renderDesk();scrollTo(0,0);return}
+ if(user.profile){
+  const manage=location.hash==='#admin'
+  history.replaceState(null,'','#dashboard')
+  renderDesk()
+  scrollTo(0,0)
+  if(manage&&user.owner)admin()
+  if(manage&&!user.owner)toast('دسترسی مدیریت برای این حساب فعال نیست.')
+  return
+ }
  modal('درخواست عضویت','<p>'+esc(user.email)+' · '+(user.admin?'تکمیل مشخصات':'فعال‌سازی پس از تأیید مدیر در تلگرام')+'</p>'+
  form('register',field('نام و نام خانوادگی','name','maxlength="79"')+'<h4>توافق‌نامه نسخه '+version+'</h4>'+rules()+btn('print','نسخه قابل چاپ','plain')+field('امضای الکترونیکی · نام کاملت را دوباره بنویس','signature')+agree('همه بندها را خواندم و می‌پذیرم. ارسال مشخصاتم به مدیر در تلگرام را تأیید می‌کنم.'),'امضا و ثبت درخواست'))
 }
@@ -153,9 +164,9 @@ function steps(){
 function estimate(){
  const el=$('estimate')
  if(!el)return
- const f=el.closest('form'),s=f.elements.symbol.value,q=market?.ticks[s],amount=+f.elements.amount.value
- const fresh=!market?.archive&&q&&Math.abs(Date.now()-q.at)<120000
- el.textContent=fresh?'قیمت مرجع '+market.source+' · '+en(q.p)+' تتر'+(amount>0?' · حدود '+fa(amount/q.p,8)+' '+s+' پیش از کارمزد':''):'قیمت مرجع تازه در دسترس نیست. برای دریافت دوباره، تازه‌سازی را بزن.'
+ const f=el.closest('form'),s=f.elements.symbol.value,q=latest(s),amount=+f.elements.amount.value
+ const fresh=!!q
+ el.textContent=fresh?'قیمت مرجع '+q.source+' · '+fa(q.p,8)+' تتر'+(amount>0?' · حدود '+fa(amount/q.p,8)+' '+s+' پیش از کارمزد':''):'قیمت مرجع تازه در دسترس نیست. برای دریافت دوباره، تازه‌سازی را بزن.'
 }
 document.addEventListener('input',estimate)
 function tradeForm(real){
@@ -190,14 +201,16 @@ function marks(){
  estimate()
  if(!user?.trades)return
  let total=0,stale=false
- const quote=s=>{let q=market?.ticks[s];return !market?.archive&&q&&Math.abs(Date.now()-q.at)<150000?q.p:null}
+ const quote=s=>latest(s)?.p
+ const tick=latest(selectedPair)
+ if($('liveQuote'))$('liveQuote').textContent=tick?en(tick.p)+' USDT':'…'
  for(let t of user.trades.filter(a=>!a.ended)){
   let px=quote(t.symbol);if(!px)stale=true
   let v=px?net(t.capital,t.entry,px):0;total+=v
   if($('t'+t.id))$('t'+t.id).innerHTML=px?'قیمت '+en(px)+' · <b class="'+color(v)+'">'+money(v)+'</b>':'قیمت تازه در دسترس نیست'
  }
  if($('unrealized'))$('unrealized').textContent=stale?'—':money(total)
- if($('quoteTime'))$('quoteTime').textContent=market?.archive?'داده آرشیوی · خرید و فروش غیرفعال است':'قیمت مجازی · '+market.source+' · '+day(market.ticks[symbol].at)
+ if($('quoteTime'))$('quoteTime').textContent=tick?'مرجع '+selectedPair+' · '+tick.source+' · '+day(tick.at):'در انتظار قیمت تازه'
  for(const t of user.positions.filter(t=>t.status==='open')){
   const e=JSON.parse(t.entry),px=quote(t.symbol)
   if($('r'+t.id))$('r'+t.id).textContent=px?'تغییر ارزش باز پیش از هزینه خروج · '+fa(+px*+e.netQty-Number(e.cost),8)+' تتر':'قیمت به‌روز در دسترس نیست'
@@ -205,43 +218,152 @@ function marks(){
 }
 const periods={'15m':'۱۵ دقیقه','1h':'۱ ساعت','4h':'۴ ساعت','1d':'روزانه'}
 const direction={up:'صعودی',down:'نزولی',flat:'نامشخص'}
+let localChart=false
+function chartMode(){
+ $('tv').hidden=localChart
+ $('localChart').hidden=!localChart
+ $('chartMode').textContent=localChart?'نمای TradingView':'نمودار داخلی'
+}
+let selectedPair='BTC',selectedFrame='1h',signalVersion=0
+const quotes=new Map()
+function latest(s){
+ const q=quotes.get(s)
+ return q&&Math.abs(Date.now()-q.at)<120000?q:null
+}
+async function refreshQuotes(){
+ if(tab!=='desk'||!user?.trades)return
+ const symbols=new Set([...user.trades.filter(t=>!t.ended),...user.positions.filter(t=>t.status==='open')].map(t=>t.symbol))
+ if(user.level)symbols.add(selectedPair)
+ async function read(s){
+  try{
+   const frame=s===selectedPair?selectedFrame:'1h'
+   const data=await api('market?s='+s+'&i='+frame)
+   if(s===selectedPair&&frame===selectedFrame&&$('localChart')&&data.candles?.length){
+    $('localChart').innerHTML='<b dir="ltr">'+s+'/USDT · '+esc(data.source)+' · '+frame+'</b>'+candleChart(data.candles,frame,true)
+   }
+   for(const [key,t] of Object.entries(data.ticks)){
+    if(t.at>=(quotes.get(key)?.at||0))quotes.set(key,{...t,source:data.source})
+   }
+  }catch{
+   if(s===selectedPair&&$('localChart'))$('localChart').textContent='قیمت تازه دریافت نشد. دوباره تحلیل کن.'
+  }
+ }
+ if(symbols.has(selectedPair))await read(selectedPair)
+ const missing=[...symbols].filter(s=>s!==selectedPair&&!latest(s))
+ if(tab==='desk')marks()
+ for(let n=0;n<missing.length;n+=3){
+  await Promise.all(missing.slice(n,n+3).filter(s=>!latest(s)).map(read))
+  if(tab==='desk')marks()
+ }
+}
 function robot(l){
  if(!l)return ''
- const plan=plans[l-1]
- return '<section class="panel robot"><div class="row"><h3>پیشنهاد ربات کوانت‌ترید</h3><span class="tag">'+plan.name+' · '+fa(plan.n)+' بازار</span></div>'+
- '<div class="filters"><label>بازار<select id="pair" dir="ltr">'+coins.slice(0,plan.n).map(s=>'<option value="'+s+'">'+s+' / USDT</option>').join('')+'</select></label>'+
- '<label>بازه تحلیل<select id="frame">'+plan.frames.map(i=>'<option value="'+i+'">'+periods[i]+'</option>').join('')+'</select></label>'+btn('signal','تحلیل دوباره','primary')+'</div>'+
- '<div id="signal" aria-live="polite"></div><details><summary>ربات چطور تصمیم می‌گیرد؟</summary><p>روی ۷۰ کندل بسته، قیمت بالای EMA20 و EMA20 بالای EMA50 با RSI ساده ۱۴ دوره از ۵۰ تا زیر ۷۰، شرط بررسی ورود است. ترتیب معکوس با RSI زیر ۵۰ یعنی بررسی خروج از خرید قبلی. در بقیه حالت‌ها صبر کن. '+(l>=2?'فقط برای ورود، فاصله توقف ۱٫۵ برابر میانگین دامنه واقعی ۱۴ کندل و فاصله هدف دو برابر آن است. ':'')+(l===3?'در مدار جهت روند باید در بازه دوم هم تأیید شود. ':'')+'این تحلیل آزمایشی است. کارمزد و لغزش قیمت در سطوح لحاظ نشده‌اند. ثبت سفارش و خروج دستی است.</p></details></section>'
+ const plan=plans[l-1],allowed=coins.slice(0,plan.n)
+ if(!allowed.includes(selectedPair))selectedPair=allowed[0]
+ if(!plan.frames.includes(selectedFrame))selectedFrame='1h'
+ return `<section class="terminal">
+  <div id="chartArea">
+   <div class="tools">
+    <select id="pair" aria-label="بازار" dir="ltr">${allowed.map(s=>`<option value="${s}" ${s===selectedPair?'selected':''}>${s} / USDT</option>`).join('')}</select>
+    <select id="frame" aria-label="بازه نمودار">${plan.frames.map(i=>`<option value="${i}" ${i===selectedFrame?'selected':''}>${periods[i]}</option>`).join('')}</select>
+    <b dir="ltr" id="liveQuote"></b>
+    <button id="chartMode" class="plain" data-act="chartMode">نمودار داخلی</button>
+    <a id="tvLink"  target="_blank" rel="noopener noreferrer">TradingView ↗</a>
+    ${btn('expand','تمام‌صفحه')}
+   </div>
+   <div id="localChart" hidden></div>
+   <iframe id="tv"  title="نمودار TradingView" allowfullscreen></iframe>
+  </div>
+  <aside class="ticket">
+   <div class="row"><b>پیشنهاد ربات</b>${btn('signal','تحلیل دوباره','plain')}</div>
+   <div id="signal" aria-live="polite"></div>
+   <details><summary>منطق تحلیل و ریسک</summary><p>ربات ۷۰ کندل بسته را بررسی می‌کند. قیمت بالای EMA20، میانگین ۲۰ بالای ۵۰ و RSI از ۵۰ تا زیر ۷۰ شرط بررسی ورود است. ترتیب معکوس و RSI زیر ۵۰ شرط بررسی خروج است. ${l>=2?'فاصله توقف ۱٫۵ برابر میانگین دامنه واقعی ۱۴ کندل و فاصله هدف دو برابر آن است. ':''}${l===3?'مدار هم‌جهتی روند در بازه دوم را هم بررسی می‌کند. ':''}حدود پیشنهادی بدون کارمزد و لغزش محاسبه می‌شوند. ورود و خروج دستی است.</p></details>
+   <div id="orderSlot"></div>
+  </aside>
+ </section>`
+}
+function chart(source){
+ const ticker=source.toUpperCase()+':'+selectedPair+'USDT'
+ const query='symbol='+encodeURIComponent(ticker)+'&interval='+(selectedFrame==='1d'?'D':frames[selectedFrame])
+ const frame=$('tv')
+ if(frame.dataset.query===query)return
+ frame.dataset.query=query
+ frame.src='https://s.tradingview.com/widgetembed/?'+query+'&theme=light&style=1&timezone=Asia%2FTehran&locale=en&allow_symbol_change=0'
+ $('tvLink').href='https://www.tradingview.com/chart/?'+query
+ $('tvLink').title=ticker
 }
 async function signal(){
  const box=$('signal')
  if(!box)return
- const s=$('pair').value,i=$('frame').value,stamp=++signalVersion
+ const s=selectedPair,i=selectedFrame,stamp=++signalVersion
+ delete box.dataset.until
  box.textContent='بررسی کندل‌های بسته‌شده…'
  try{
-  const a=await api('advice?s='+encodeURIComponent(s)+'&i='+encodeURIComponent(i))
+  const a=await api('advice?s='+s+'&i='+i)
   if(stamp!==signalVersion||box!==$('signal'))return
-  const pair=encodeURIComponent(a.source.toUpperCase()+':'+s+'USDT')
-  const query='symbol='+pair+'&interval='+(i==='1d'?'D':frames[i])
+  chart(a.source)
   const action={entry:'بررسی ورود',exit:'بررسی خروج از خرید قبلی',wait:'صبر کن'}[a.action]
-  const detail=a.confirm?' · تأیید دوم '+periods[a.confirm.i]+' ('+esc(a.confirm.source)+') '+direction[a.confirm.trend]:''
+  const detail=a.confirm?' · '+periods[a.confirm.i]+' '+direction[a.confirm.trend]+' ('+esc(a.confirm.source)+')':''
   const f=n=>fa(n,8)
-  box.innerHTML='<div class="insight"><div><h3 class="'+(a.action==='entry'?'up':a.action==='exit'?'down':'')+'">'+action+'</h3><b dir="ltr">'+s+'/USDT · '+esc(a.source)+'</b><p>پایان کندل '+day(a.at)+' · '+f(a.price)+' تتر</p><p>روند '+direction[a.trend]+detail+'</p><p dir="ltr">EMA20 '+f(a.fast)+' · EMA50 '+f(a.slow)+' · RSI '+fa(a.rsi)+'</p>'+
-   (a.stop?'<p>حد ضرر پیشنهادی '+f(a.stop)+' · هدف '+f(a.target)+' تتر</p>':'')+
-   '<small>اعتبار تا '+day(a.until)+' · سفارش خودکار نیست</small><div class="actions"><a class="secondary" target="_blank" rel="noopener noreferrer" href="https://www.tradingview.com/chart/?'+query+'">باز کردن در TradingView ↗</a>'+
-   (a.action==='entry'&&$('estimate')?btn('useSignal','انتخاب نماد در فرم خرید','primary',s):'')+(a.action==='exit'?btn('ledger','دیدن موقعیت‌ها'):'')+'</div></div>'+
-   '<iframe title="نمودار TradingView" loading="lazy" src="https://s.tradingview.com/widgetembed/?'+query+'&amp;theme=light&amp;style=1&amp;timezone=Asia%2FTehran&amp;locale=en"></iframe>'
+  const held=view==='paper'?user.trades.some(t=>!t.ended&&t.symbol===s):user.positions.some(t=>t.status==='open'&&t.symbol===s)
+  box.innerHTML=`<h3 class="${a.action==='entry'?'up':a.action==='exit'?'down':''}">${action}</h3>
+   <b dir="ltr">${s}/USDT · ${esc(a.source)}</b>
+   <p>${periods[i]} ${direction[a.trend]}${detail}</p>
+   <small>بسته‌شدن در ${f(a.price)} تتر · ${day(a.at)}</small>
+   <p dir="ltr">EMA20 ${f(a.fast)} · EMA50 ${f(a.slow)} · RSI ${fa(a.rsi)}</p>
+   ${a.stop?`<p>حد ضرر پیشنهادی ${f(a.stop)} · هدف ${f(a.target)} تتر</p>`:''}
+   <small>اعتبار تا ${day(a.until)} · اجرای دستی</small>
+   ${held?btn('ledger','دیدن موقعیت '+s+' و خروج','secondary',s):''}`
   box.dataset.until=a.until
- }catch(e){if(stamp===signalVersion)box.textContent=e.message}
+ }catch(e){
+  if(stamp!==signalVersion)return
+  box.textContent='تحلیل در دسترس نیست. '+e.message
+  box.dataset.until=Date.now()+60000
+ }
 }
-let signalVersion=0
-document.addEventListener('change',e=>{if(['pair','frame'].includes(e.target.id))signal()})
+function selectMarket(s,i){
+ const changed=s!==selectedPair
+ selectedPair=s
+ selectedFrame=i
+ $('pair').value=s
+ $('frame').value=i
+ const form=$('estimate')?.closest('form')
+ if(form){
+  form.elements.symbol.value=s
+  if(changed&&view==='real')form.elements.amount.value=''
+ }
+ $('localChart').textContent='در حال دریافت کندل‌ها…'
+ chartMode()
+ chart(latest(s)?.source||'Binance')
+ marks()
+ refreshQuotes()
+ signal()
+}
+document.addEventListener('change',e=>{
+ if(e.target.id==='pair'||e.target.id==='frame')selectMarket($('pair').value,$('frame').value)
+ else if(e.target.matches('#orderSlot select[name=symbol]'))selectMarket(e.target.value,selectedFrame)
+})
+function expandChart(){
+ const expanded=$('chartArea').classList.toggle('expanded')
+ document.body.classList.toggle('chartOpen',expanded)
+ $('chartArea').querySelector('button').textContent=expanded?'بازگشت':'تمام‌صفحه'
+}
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&$('chartArea')?.classList.contains('expanded'))expandChart()
+})
 function renderDesk(){
  if(!user?.profile)return
  const p=user.profile,l=user.level
  tab='desk';$('home').hidden=true;$('desk').hidden=false
- $('desk').innerHTML='<div class="row"><div><span class="kicker">حساب '+(user.owner?'مدیر کل':'کاربری')+'</span><h2>'+esc(p.name)+'</h2></div>'+btn('exit','خروج')+'</div>'+(p.status!=='active'?'<div class="panel"><h3>'+(p.status==='pending'?'در انتظار تأیید مدیر در تلگرام':'درخواست عضویت رد شد')+'</h3><p>'+(p.notified?'درخواست ارسال شده است.':'وضعیت درخواست در سرویس ثبت شده است.')+'</p>'+btn('sync','بررسی وضعیت')+'</div>':'<p class="muted">'+(user.owner?'دسترسی کامل · مدیر کل':(l?plans[l-1].name+(p.expires===p.approved+72*3600000?' · آزمایشی':' · اشتراک فعال'):'پایان دسترسی')+' · اعتبار تا '+day(p.expires))+'</p><div class="actions">'+btn('paper','معامله مجازی',view==='paper'?'primary':'secondary')+btn('real','صرافی واقعی',view==='real'?'primary':'secondary')+(user.owner?btn('admin',icon('Settings')+' مدیریت')+btn('shop','تعرفه و کیف پول'):btn('plans','اشتراک'))+(l>=2?btn('risk','اندازه موقعیت')+btn('reports','آزمایش استراتژی'):'')+(l===3?btn('export',icon('Download')+' دفتر مجازی'):'')+'</div>'+(user.invoice?'<p>آخرین پرداخت · '+({paid:'تأیید شد',pending:'در انتظار بررسی مدیر',rejected:'رد شد'}[user.invoice.status])+'</p>':'')+(user.invoice?.status==='pending'?btn('sync','بررسی پرداخت'):'')+robot(l)+steps()+(view==='real'?realDesk():paperDesk()))
- marks();paint();signal()
+ $('desk').innerHTML='<div class="row"><div><a href="#home" class="backHome">خانه</a> <span class="kicker">حساب '+(user.owner?'مدیر کل':'کاربری')+'</span><h2>'+esc(p.name)+'</h2></div>'+btn('exit','خروج')+'</div>'+(p.status!=='active'?'<div class="panel"><h3>'+(p.status==='pending'?'در انتظار تأیید مدیر در تلگرام':'درخواست عضویت رد شد')+'</h3><p>'+(p.notified?'درخواست ارسال شده است.':'وضعیت درخواست در سرویس ثبت شده است.')+'</p>'+btn('sync','بررسی وضعیت')+'</div>':'<p class="muted">'+(user.owner?'دسترسی کامل · مدیر کل':(l?plans[l-1].name+(p.expires===p.approved+72*3600000?' · آزمایشی':' · اشتراک فعال'):'پایان دسترسی')+' · اعتبار تا '+day(p.expires))+'</p><div class="actions">'+btn('paper','معامله مجازی',view==='paper'?'primary':'secondary')+btn('real','صرافی واقعی',view==='real'?'primary':'secondary')+(l?btn('ticket','تحلیل و سفارش'):'')+btn('orders','موقعیت‌ها و سود')+(user.owner?btn('admin',icon('Settings')+' مدیریت')+btn('shop','تعرفه و کیف پول'):btn('plans','اشتراک'))+(l>=2?btn('risk','اندازه موقعیت')+btn('reports','آزمایش استراتژی'):'')+(l===3?btn('export',icon('Download')+' دفتر مجازی'):'')+'</div>'+(user.invoice?'<p>آخرین پرداخت · '+({paid:'تأیید شد',pending:'در انتظار بررسی مدیر',rejected:'رد شد'}[user.invoice.status])+'</p>':'')+(user.invoice?.status==='pending'?btn('sync','بررسی پرداخت'):'')+robot(l)+(view==='real'?realDesk():paperDesk())+'<details><summary>راهنمای معامله</summary>'+steps()+'</details>')
+ document.body.classList.remove('chartOpen')
+ if($('orderSlot')){
+  const layout=document.querySelector('#desk .layout')
+  $('orderSlot').append(layout.firstElementChild)
+  layout.classList.add('ledger')
+  selectMarket(selectedPair,selectedFrame)
+ }else{marks();refreshQuotes()}
+ paint()
 }
 function risk(){
  modal('محاسبه حجم بر اساس ریسک','<label>سرمایه به تتر<input id="cap" type="number" value="1000"></label><label>درصد ریسک<input id="risk" type="number" value="1"></label><label>فاصله تا خروج فرضی به درصد<input id="stop" type="number" value="5"></label><h3 id="size"></h3><p>هزینه رفت‌وبرگشت ۰٫۳٪ فرض شده است. این ابزار سفارشی ارسال نمی‌کند.</p>')
@@ -258,12 +380,13 @@ async function reports(){
  if($('scenario'))$('scenario').onchange=drawTable;drawTable()
 }
 function home(id){
+ document.body.classList.remove('chartOpen')
  tab='home';$('home').hidden=false;$('desk').hidden=true
  requestAnimationFrame(()=>{($(id)||$('home')).scrollIntoView()})
 }
 function route(){
  const id=location.hash.slice(1)
- if(['dashboard','register'].includes(id))join(id==='register').catch(e=>toast(e.message))
+ if(['dashboard','admin','register'].includes(id))join(id==='register').catch(e=>toast(e.message))
  else home(id)
 }
 async function reload(message){
@@ -291,12 +414,14 @@ document.addEventListener('click',async e=>{
  nav.classList.remove('show')
  if(busy)return
  try{
-  if(a==='signal')return signal()
-  if(a==='ledger')document.querySelector('#desk .layout')?.scrollIntoView()
-  if(a==='useSignal'){
-   if(Date.now()>=+$('signal').dataset.until)return signal()
-   const f=$('estimate').closest('form')
-   f.elements.symbol.value=v;estimate();f.scrollIntoView({block:'center'});f.elements.amount.focus()
+  if(a==='chartMode'){localChart=!localChart;chartMode();return}
+  if(a==='signal'){refreshQuotes();return signal()}
+  if(a==='ticket')return document.querySelector('.ticket').scrollIntoView({block:'start'})
+  if(a==='orders')return document.querySelector('#desk .layout')?.scrollIntoView({block:'start'})
+  if(a==='expand')return expandChart()
+  if(a==='ledger'){
+   const t=view==='paper'?user.trades.find(t=>!t.ended&&t.symbol===v):user.positions.find(t=>t.status==='open'&&t.symbol===v)
+   if(t)$( (view==='paper'?'t':'r')+t.id)?.closest('.item').scrollIntoView({block:'center'})
    return
   }
   if(a==='join')await join(el.id==='join'||el.classList.contains('big'))
@@ -316,14 +441,15 @@ document.addEventListener('click',async e=>{
   if(a==='exit'){if(location.hostname==='quant-trade-fa.vercel.app'){await api('logout',{});location.replace('/')}else{if(user.owner)await api('logout',{});window.open('/signout-with-chatgpt?returnTo=%2F','_top')}}
   if(a==='admin'){await load();admin()}
   if(a==='paper'||a==='real'){
+   if(a===view)return
    if(a==='real'&&user.level<2&&!user.connected&&!user.positions.length)return modal('معامله واقعی','<p>برای اتصال صرافی، راهبرد یا مدار را انتخاب کن.</p>'+btn('plans','مقایسه اشتراک‌ها'))
    view=a;renderDesk()
   }
   if(a==='risk')risk()
   if(a==='reports')await reports()
   if(a==='export')await csv()
-  if(a==='update'){await refresh(true);estimate()}
-  if(a==='refresh'){await reload();await refresh(true)}
+  if(a==='update')await refreshQuotes()
+  if(a==='refresh')await reload()
   if(a==='sell'){
    const t=user.positions.find(t=>t.id===v)
    modal('تأیید فروش واقعی',form('sell','<input type="hidden" name="id" value="'+v+'"><p>تا '+JSON.parse(t.entry).netQty+' '+t.symbol+' با قیمت بازار فروخته می‌شود. مقدار نهایی تابع گام مجاز صرافی است و قیمت می‌تواند تغییر کند.</p>'+agree('فروش با پول واقعی و کسر کارمزد را تأیید می‌کنم.'),'ارسال فروش واقعی'))
@@ -375,7 +501,7 @@ window.addEventListener('hashchange',route)
 fallback();draw();teach()
 load().then(()=>{if(location.hash)route()}).catch(e=>toast(e.message))
 refresh()
-setInterval(()=>{if(!document.hidden)refresh()},30000)
+setInterval(()=>{if(!document.hidden)tab==='desk'?refreshQuotes():refresh()},30000)
 let syncing=false,lastCheck=0
 function accessKey(u){
  return [u.profile?.status,u.level,u.profile?.expires,u.invoice?.id,u.invoice?.status].join('|')
