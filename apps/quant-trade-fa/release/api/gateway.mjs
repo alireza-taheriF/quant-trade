@@ -1,4 +1,4 @@
-const allowed=new Set('me unlock register logout config catalog sync resend quote invoice buy sell connect unlink reconcile open close research export telegram'.split(' '))
+const allowed=new Set('me unlock register logout config catalog sync resend quote invoice buy sell connect unlink reconcile open close research export alerts telegram'.split(' '))
 export default async function handler(req,res){
  res.setHeader('Cache-Control','private, no-store')
  const op=req.query.op

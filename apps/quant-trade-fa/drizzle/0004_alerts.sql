@@ -1,0 +1,1 @@
+CREATE TABLE alerts(uid TEXT PRIMARY KEY, code TEXT UNIQUE, expires INTEGER, chat TEXT UNIQUE, last_sent INTEGER DEFAULT 0);

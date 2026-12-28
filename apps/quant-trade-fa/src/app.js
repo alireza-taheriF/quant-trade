@@ -74,11 +74,15 @@ function teach(){
  if($('move')){let m=$('move');m.oninput=()=>$('demo').textContent=fa(m.value)+'٪ تغییر · سود خالص '+money(net(100000000,'100',String(100+(+m.value))));m.oninput()}
  paint()
 }
-const extras=[['تحلیل یک‌ساعته ربات و نمودار TradingView','۲ موقعیت مجازی هم‌زمان','فقط تمرین بدون پول واقعی','دفتر سود خالص و سابقه معاملات','قیمت بازار و تمرین ورود و خروج'],['تحلیل ربات در ۱۵ دقیقه، ۱ و ۴ ساعت با هدف و حد ضرر پیشنهادی روی ورود','۱۰ موقعیت هم‌زمان در هر حالت','خرید و فروش واقعی اسپات','محاسبه اندازه موقعیت بر اساس ریسک','مقایسه دو استراتژی در چهار بازه'],['تحلیل روزانه و تأیید روند در دو بازه','۲۵ موقعیت هم‌زمان در هر حالت','تمام ابزارهای راهبرد','مقایسه دو مدل در ۱۴ سناریوی زمان و هزینه','یادداشت معامله و خروجی CSV']]
+const extras=[
+ ['۳ موقعیت مجازی هم‌زمان با دفتر سود خالص','تحلیل یک‌ساعته و نمودار TradingView','هدف و حد ضرر پیشنهادی هنگام ورود','دستیار مرورگر برای صفحهٔ صرافی'],
+ ['۱۵ موقعیت هم‌زمان در هر حالت و سفارش دستی Binance اسپات','تحلیل ۱۵ دقیقه تا ۴ ساعت، هدف و حد ضرر، دستیار مرورگر','اسکن فهرست شخصی هر ۱۵ دقیقه با داشبورد فعال و هشدار تلگرام','جریان معاملات بزرگ و لحن اخبار بازار','آزمون تاریخی و محاسبه اندازه موقعیت'],
+ ['۳۰ موقعیت در هر حالت و تمام ابزارهای راهبرد','اسکن هر ۵ دقیقه با داشبورد فعال و هشدار تلگرام','تحلیل روزانه و تأیید روند در دو بازه','آزمون قابل تنظیم با حد متحرک شبیه‌سازی‌شده','پایش ریسک سبد مجازی، یادداشت و خروجی CSV']
+]
 let annual=false
 function pricing(){
  $('period').innerHTML=btn('period','ماهانه',annual?'plain':'primary','month')+btn('period','سالانه · ۲۰٪ تخفیف',annual?'primary':'plain','year')
- $('prices').innerHTML=plans.map((p,k)=>'<div class="card '+(k===1?'mid':'')+'"><div class="row"><h3>'+p.name+'</h3>'+(k===1?'<span class="tag">دوره رایگان</span>':'')+'</div><p><strong>'+fa(annual?p.annual:p.price)+'</strong> دلار</p><span class="muted">'+(annual?'۳۶۵ روز · ماهی '+fa(p.annual/12)+' دلار':'برای ۳۰ روز')+'</span><ul><li>'+fa(p.n)+' بازار نقدی</li>'+extras[k].map(a=>'<li>'+a+'</li>').join('')+'</ul>'+btn('plan','انتخاب '+p.name,k===1?'primary':'secondary',k+1)+'</div>').join('')
+ $('prices').innerHTML=plans.map((p,k)=>'<div class="card '+(k===1?'mid':'')+'"><div class="row"><h3>'+p.name+'</h3>'+(k===1?'<span class="tag">پیشنهاد ویژه</span>':'')+'</div><p>'+['تمرین ورود و خروج','پیدا کردن فرصت‌های بازار','آزمون و مدیریت سبد'][k]+'</p><p><strong>'+fa(annual?p.annual:p.price)+'</strong> دلار</p><span class="muted">'+(annual?'۳۶۵ روز · ماهی '+fa(p.annual/12)+' دلار':'برای ۳۰ روز')+'</span><ul><li>'+fa(p.n)+' بازار نقدی</li>'+extras[k].map(a=>'<li>'+a+'</li>').join('')+'</ul>'+btn('plan','انتخاب '+p.name,k===1?'primary':'secondary',k+1)+'</div>').join('')
 }
 pricing()
 const field=(label,name,opts='')=>'<label>'+label+'<input autocomplete="off" name="'+name+'" '+opts+' required></label>'
@@ -120,7 +124,7 @@ async function join(signup=false){
  if(user.guest){modal('ورود به کوانت‌ترید','<p>با حساب خود وارد شو تا مشخصات عضویت و امضا ثبت شود.</p><a class="primary" target="_top" href="/signin-with-chatgpt?returnTo=%2F%23register">ورود با ChatGPT</a>');return}
  if(user.profile){
   const manage=location.hash==='#admin'
-  history.replaceState(null,'','#dashboard')
+  if(!assistant)history.replaceState(null,'','#dashboard')
   renderDesk()
   scrollTo(0,0)
   if(manage&&user.owner)admin()
@@ -195,7 +199,7 @@ function realDesk(){
 function paperDesk(){
  const ended=user.trades.filter(x=>x.ended),open=user.trades.filter(x=>!x.ended),total=ended.reduce((a,t)=>a+t.profit,0)
  const stat=(l,v,id)=>'<div class="panel"><small>'+l+'</small><h3 id="'+id+'">'+v+'</h3></div>'
- return '<div class="grid">'+stat('موجودی آزاد مجازی',money(1e9+total-open.reduce((s,x)=>s+x.capital,0)),'balance')+stat('سود و زیان قطعی پس از هزینه‌ها',money(total),'realized')+stat('سود باز برآوردی','—','unrealized')+'</div><div class="layout"><div class="panel"><h3>باز کردن معامله</h3><p>اسپات مجازی · ۰٫۱۵٪ هزینه هر طرف. در قطع منبع، قیمت شبیه‌سازی می‌تواند از بازار نقدی دیگری دریافت شود.</p>'+(user.level?tradeForm(false):'اشتراک به پایان رسیده است.')+'</div><div class="panel"><div class="row"><h3>دفتر معاملات</h3>'+btn('refresh',icon('RefreshCw'),'icon')+'</div><p id="quoteTime"></p>'+(!user.trades.length?'<p>هنوز معامله‌ای نداری. از خرید آزمایشی شروع کن.</p>':'')+user.trades.map(t=>'<div class="item"><div class="row"><b>'+t.symbol+' / USDT</b>'+(t.ended?'<strong class="'+color(t.profit)+'">'+money(t.profit)+'</strong>':btn('close','بستن موقعیت','secondary',t.id))+'</div><span>خرید '+en(t.entry)+' · مبلغ '+money(t.capital)+'</span><br><small>'+day(t.started)+'</small>'+(t.ended?'<p>فروش '+en(t.exit_price)+' · '+day(t.ended)+'</p>':'<div id="t'+t.id+'">در حال دریافت قیمت…</div>')+(t.note?'<p>'+esc(t.note)+'</p>':'')+'</div>').join('')+'</div></div>'
+ return (user.level===3?'<div class="notice" id="riskSummary"></div>':'')+'<div class="grid">'+stat('موجودی آزاد مجازی',money(1e9+total-open.reduce((s,x)=>s+x.capital,0)),'balance')+stat('سود و زیان قطعی پس از هزینه‌ها',money(total),'realized')+stat('سود باز برآوردی','—','unrealized')+'</div><div class="layout"><div class="panel"><h3>باز کردن معامله</h3><p>اسپات مجازی · ۰٫۱۵٪ هزینه هر طرف. در قطع منبع، قیمت شبیه‌سازی می‌تواند از بازار نقدی دیگری دریافت شود.</p>'+(user.level?tradeForm(false):'اشتراک به پایان رسیده است.')+'</div><div class="panel"><div class="row"><h3>دفتر معاملات</h3>'+btn('refresh',icon('RefreshCw'),'icon')+'</div><p id="quoteTime"></p>'+(!user.trades.length?'<p>هنوز معامله‌ای نداری. از خرید آزمایشی شروع کن.</p>':'')+user.trades.map(t=>'<div class="item"><div class="row"><b>'+t.symbol+' / USDT</b>'+(t.ended?'<strong class="'+color(t.profit)+'">'+money(t.profit)+'</strong>':btn('close','بستن موقعیت','secondary',t.id))+'</div><span>خرید '+en(t.entry)+' · مبلغ '+money(t.capital)+'</span><br><small>'+day(t.started)+'</small>'+(t.ended?'<p>فروش '+en(t.exit_price)+' · '+day(t.ended)+'</p>':'<div id="t'+t.id+'">در حال دریافت قیمت…</div>')+(t.note?'<p>'+esc(t.note)+'</p>':'')+'</div>').join('')+'</div></div>'
 }
 function marks(){
  estimate()
@@ -208,6 +212,13 @@ function marks(){
   let px=quote(t.symbol);if(!px)stale=true
   let v=px?net(t.capital,t.entry,px):0;total+=v
   if($('t'+t.id))$('t'+t.id).innerHTML=px?'قیمت '+en(px)+' · <b class="'+color(v)+'">'+money(v)+'</b>':'قیمت تازه در دسترس نیست'
+ }
+ if($('riskSummary')){
+  const positions=user.trades.filter(x=>!x.ended)
+  const invested=positions.reduce((sum,t)=>sum+t.capital,0)
+  const capital=1e9+user.trades.reduce((sum,t)=>sum+(t.profit||0),0)
+  const largest=Math.max(0,...positions.map(t=>t.capital))
+  $('riskSummary').textContent=capital>0?'درگیر بر اساس بهای خرید '+fa(100*invested/capital)+'٪ · بزرگ‌ترین موقعیت '+fa(100*largest/capital)+'٪ · زیان فرضی افت ۵٪ '+money(invested*.05):'سرمایه کافی نیست'
  }
  if($('unrealized'))$('unrealized').textContent=stale?'—':money(total)
  if($('quoteTime'))$('quoteTime').textContent=tick?'مرجع '+selectedPair+' · '+tick.source+' · '+day(tick.at):'در انتظار قیمت تازه'
@@ -224,7 +235,104 @@ function chartMode(){
  $('localChart').hidden=!localChart
  $('chartMode').textContent=localChart?'نمای TradingView':'نمودار داخلی'
 }
-let selectedPair='BTC',selectedFrame='1h',signalVersion=0
+const assistant=location.hash.startsWith('#assistant/')
+const requested=assistant?location.hash.split('/')[1]:''
+let scannerTimer,scanVersion=0
+function benefits(l){
+ const p=user.profile
+ const valid=l?plans[l-1]:null
+ const active=view==='paper'?user.trades.filter(t=>!t.ended):user.positions.filter(t=>['open','opening','closing'].includes(t.status))
+ const expire=user.owner?'':(valid?' · '+fa(Math.max(0,Math.ceil((p.expires-Date.now())/86400000)))+' روز مانده':'')
+ const features=valid?extras[l-1].map(x=>'<li>'+x+'</li>').join(''):''
+ const upgrade=l<3&&!user.owner?btn('plans','مقایسه و ارتقا'):''
+ const start=user.invoice?.status==='paid'?user.invoice.resolved:p.approved
+ const controls=location.hostname!=='quant-trade-fa.vercel.app'?'<a href="https://quant-trade-fa.vercel.app/#dashboard">باز کردن ابزارهای ورسل</a>':l>=2?btn('scanner','اسکن و هشدار')+btn('insights','اخبار و معاملات بزرگ'):''
+ return `<div class="benefits">${valid?'<b>'+valid.name+' · '+fa(active.length)+' از '+fa(valid.limit)+' موقعیت'+expire+'</b>':''}
+ ${controls}${btn('addon','افزونه صرافی')}
+ <details><summary>جزئیات دسترسی</summary>
+ ${!user.owner&&start?'<p>آخرین تأیید '+day(start)+' · پایان '+day(p.expires)+'</p>':''}
+ <ul>${features}</ul>${upgrade}</details></div>`
+}
+function addon(){
+ modal('دستیار صرافی کوانت‌ترید',`<p>در Chrome یا Edge روی رایانه، فایل را دریافت و از حالت فشرده خارج کن.</p>
+ <a class="primary" href="https://quant-trade-fa.vercel.app/quant-trade-extension.zip" download>دریافت افزونه</a>
+ <ol><li>در chrome://extensions یا edge://extensions حالت Developer mode را روشن کن.</li>
+ <li>با Load unpacked پوشهٔ حاوی manifest.json را انتخاب کن.</li>
+ <li>در مرورگر وارد کوانت‌ترید شو. روی صفحه جفت‌ارز تتر صرافی، آیکون افزونه را بزن.</li></ol>
+ <p>افزونه فقط هنگام کلیک، نام جفت‌ارز را از آدرس صفحه می‌خواند. نماد و منبع تحلیل را با صرافی تطبیق بده. سفارش را خودت داخل صرافی ثبت کن.</p>`)
+}
+async function inspectMarket(){
+ const s=selectedPair,i=selectedFrame,l=user.level
+ modal('تحلیل بازار · '+s+' / USDT',`<p>${periods[i]} · بازار نقدی Bitget</p>
+ ${l===3?'<div class="researchForm"><label>کندل<select id="bars"><option>500</option><option>200</option><option>1000</option></select></label><label>حد متحرک آزمایشی<select id="trail"><option value="0">خاموش</option><option value="2">۲٪</option><option value="4">۴٪</option><option value="6">۶٪</option></select></label>'+btn('retest','اجرای آزمون')+'</div>':''}
+ <div id="intel" aria-live="polite"></div>`)
+ await readInsights(s,i)
+}
+async function readInsights(s,i){
+ const box=$('intel')
+ box.textContent='در حال دریافت داده‌های عمومی…'
+ const bars=$('bars')?.value||500,trail=$('trail')?.value||0
+ const {flow:f,history:h,news}=await api('advice?mode=research&s='+s+'&i='+i+'&bars='+bars+'&trail='+trail)
+ const sentiment=['منفی','خنثی','مثبت']
+ const value=n=>fa(n)+' تتر'
+ box.innerHTML='<h4>معاملات بزرگ · حداقل ۵۰ هزار تتر</h4>'+(f?
+ `<p>${fa(f.count)} معامله بزرگ از ${fa(f.sample)} معامله اخیر در یک ساعت گذشته · تا ${day(f.at)}</p>
+ <p>خرید تهاجمی ${value(f.buy)} · فروش تهاجمی ${value(f.sell)}</p>
+ <b>${f.buy===f.sell?'بدون برتری':f.buy>f.sell?'غلبه خرید':'غلبه فروش'} · خالص ${value(f.buy-f.sell)}</b>
+ <p>سمت سفارش‌بردار مبناست. هویت و موجودی نهنگ‌ها از این داده مشخص نمی‌شود.</p>`:'داده تازه دریافت نشد.')+
+ '<h4>آزمون تاریخی ورود تک‌بازه‌ای</h4>'+(h?
+ `<p>${day(h.from)} تا ${day(h.to)} · ${fa(h.bars)} کندل با دورهٔ آماده‌سازی</p>
+ <b>${fa(h.closed)} معامله بسته · ${h.closed?'برد '+fa(100*h.wins/h.closed)+'٪':'نرخ برد نامشخص'}</b>
+ <p>سود قطعی ${value(h.net)} · افت بر مبنای پایان کندل ${fa(h.drawdown)}٪ · ${h.open?'یک موقعیت باز':'بدون موقعیت باز'}</p>
+ <small>سرمایه ۱۰۰۰ تتر، ورود در بازگشایی بعدی، هزینه هر طرف ۰٫۱۵٪، بدون لغزش. در برخورد هم‌زمان، توقف مقدم است. حد متحرک از کندل بعدی اعمال می‌شود. ${h.closed<30?'تعداد معاملات برای برآورد قابل اتکا کم است.':''} این آمار احتمال موفقیت سیگنال فعلی نیست.</small>`:'تاریخچهٔ پیوسته در دسترس نیست.')+
+ '<h4>اخبار عمومی بازار · CoinDesk</h4><small>لحن تقریبی بر اساس واژه‌های تیتر</small>'+
+ (news?news.map(x=>`<p><a dir="ltr" href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.title)} ↗</a><br>${sentiment[x.tone+1]} · ${day(x.at)}</p>`).join(''):'خبر تازه در دسترس نیست.')
+}
+function stopScan(){
+ clearInterval(scannerTimer)
+ scannerTimer=null
+ scanVersion++
+ if($('scanState'))$('scanState').textContent='اسکن متوقف است.'
+}
+let watch=[],lastResults='',notifyScan=false
+async function scanner(){
+ const status=await api('alerts',{action:'status'})
+ const minutes=user.level===3?5:15
+ if(!watch.length)watch=coins.slice(0,5)
+ modal('اسکن بازار و هشدار شخصی',`<p>تا ۱۰ نماد، تحلیل یک‌ساعته هر ${fa(minutes)} دقیقه در زمان باز و فعال بودن داشبورد. برای تغییر فهرست، اسکن را دوباره شروع کن.</p>
+ <div class="watch">${coins.slice(0,plans[user.level-1].n).map(s=>`<label><input type="checkbox" value="${s}" ${watch.includes(s)?'checked':''}>${s}</label>`).join('')}</div>
+ <div class="actions">${btn('startScan','شروع اسکن','primary')}${btn('stopScan','توقف')}${btn('alerts',status.linked?'قطع تلگرام':'اتصال تلگرام','secondary',status.linked?'off':'link')}</div>
+ ${status.linked?'<label class="agree"><input type="checkbox" id="notifyScan" '+(notifyScan?'checked':'')+'>ارسال نتایج ورود و خروج به تلگرام هنگام اسکن</label>':''}
+ <p id="scanState">${scannerTimer?'اسکن فعال است.':'اسکن متوقف است.'}</p><div id="scanResults">${lastResults}</div>`)
+}
+async function startScan(){
+ const list=[...document.querySelectorAll('.watch input:checked')].map(x=>x.value)
+ if(!list.length||list.length>10){$('scanState').textContent='بین ۱ تا ۱۰ نماد انتخاب کن.';return}
+ stopScan()
+ const version=scanVersion
+ watch=list
+ notifyScan=!!$('notifyScan')?.checked
+ let running=false
+ async function run(){
+  if(running||document.hidden||version!==scanVersion||tab!=='desk'||user.level<2)return
+  running=true
+  if($('scanState'))$('scanState').textContent='اسکن در حال اجراست…'
+  try{
+   const data=await api('advice?mode=scan&i=1h&s='+watch[0]+'&watch='+watch.join(','),{notify:notifyScan})
+   if(version!==scanVersion)return
+   const labels={entry:'بررسی ورود',exit:'بررسی خروج',wait:'صبر',missing:'داده ناکافی'}
+   lastResults='<p>'+day(Date.now())+(data.sent?' · هشدار ارسال شد':data.sent===null?' · خطای هشدار':'')+'</p>'+
+    data.signals.map(x=>btn('selectScan',x.symbol+' · '+labels[x.action],'secondary',x.symbol)).join(' ')
+   if($('scanResults'))$('scanResults').innerHTML=lastResults
+   if($('scanState'))$('scanState').textContent='اسکن فعال است.'
+  }catch(e){if($('scanState'))$('scanState').textContent=e.message}
+  finally{running=false}
+ }
+ scannerTimer=setInterval(run,(user.level===3?5:15)*60000)
+ await run()
+}
+
+let selectedPair=requested||'BTC',selectedFrame='1h',signalVersion=0
 const quotes=new Map()
 function latest(s){
  const q=quotes.get(s)
@@ -305,7 +413,7 @@ async function signal(){
   const action={entry:'بررسی ورود',exit:'بررسی خروج از خرید قبلی',wait:'صبر کن'}[a.action]
   const detail=a.confirm?' · '+periods[a.confirm.i]+' '+direction[a.confirm.trend]+' ('+esc(a.confirm.source)+')':''
   const f=n=>fa(n,8)
-  const held=view==='paper'?user.trades.some(t=>!t.ended&&t.symbol===s):user.positions.some(t=>t.status==='open'&&t.symbol===s)
+  const held=!assistant&&(view==='paper'?user.trades.some(t=>!t.ended&&t.symbol===s):user.positions.some(t=>t.status==='open'&&t.symbol===s))
   box.innerHTML=`<h3 class="${a.action==='entry'?'up':a.action==='exit'?'down':''}">${action}</h3>
    <b dir="ltr">${s}/USDT · ${esc(a.source)}</b>
    <p>${periods[i]} ${direction[a.trend]}${detail}</p>
@@ -340,13 +448,13 @@ function selectMarket(s,i){
  signal()
 }
 document.addEventListener('change',e=>{
- if(e.target.id==='pair'||e.target.id==='frame')selectMarket($('pair').value,$('frame').value)
+ if((e.target.id==='pair'||e.target.id==='frame')&&$('pair').value)selectMarket($('pair').value,$('frame').value)
  else if(e.target.matches('#orderSlot select[name=symbol]'))selectMarket(e.target.value,selectedFrame)
 })
 function expandChart(){
  const expanded=$('chartArea').classList.toggle('expanded')
  document.body.classList.toggle('chartOpen',expanded)
- $('chartArea').querySelector('button').textContent=expanded?'بازگشت':'تمام‌صفحه'
+ $('chartArea').querySelector('[data-act=expand]').textContent=expanded?'بازگشت':'تمام‌صفحه'
 }
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&$('chartArea')?.classList.contains('expanded'))expandChart()
@@ -354,13 +462,26 @@ document.addEventListener('keydown',e=>{
 function renderDesk(){
  if(!user?.profile)return
  const p=user.profile,l=user.level
+ if(l<2){stopScan();lastResults='';watch=[]}
+ document.body.classList.toggle('assistant',assistant)
  tab='desk';$('home').hidden=true;$('desk').hidden=false
- $('desk').innerHTML='<div class="row"><div><a href="#home" class="backHome">خانه</a> <span class="kicker">حساب '+(user.owner?'مدیر کل':'کاربری')+'</span><h2>'+esc(p.name)+'</h2></div>'+btn('exit','خروج')+'</div>'+(p.status!=='active'?'<div class="panel"><h3>'+(p.status==='pending'?'در انتظار تأیید مدیر در تلگرام':'درخواست عضویت رد شد')+'</h3><p>'+(p.notified?'درخواست ارسال شده است.':'وضعیت درخواست در سرویس ثبت شده است.')+'</p>'+btn('sync','بررسی وضعیت')+'</div>':'<p class="muted">'+(user.owner?'دسترسی کامل · مدیر کل':(l?plans[l-1].name+(p.expires===p.approved+72*3600000?' · آزمایشی':' · اشتراک فعال'):'پایان دسترسی')+' · اعتبار تا '+day(p.expires))+'</p><div class="actions">'+btn('paper','معامله مجازی',view==='paper'?'primary':'secondary')+btn('real','صرافی واقعی',view==='real'?'primary':'secondary')+(l?btn('ticket','تحلیل و سفارش'):'')+btn('orders','موقعیت‌ها و سود')+(user.owner?btn('admin',icon('Settings')+' مدیریت')+btn('shop','تعرفه و کیف پول'):btn('plans','اشتراک'))+(l>=2?btn('risk','اندازه موقعیت')+btn('reports','آزمایش استراتژی'):'')+(l===3?btn('export',icon('Download')+' دفتر مجازی'):'')+'</div>'+(user.invoice?'<p>آخرین پرداخت · '+({paid:'تأیید شد',pending:'در انتظار بررسی مدیر',rejected:'رد شد'}[user.invoice.status])+'</p>':'')+(user.invoice?.status==='pending'?btn('sync','بررسی پرداخت'):'')+robot(l)+(view==='real'?realDesk():paperDesk())+'<details><summary>راهنمای معامله</summary>'+steps()+'</details>')
+ $('desk').innerHTML='<div class="row"><div><a href="#home" class="backHome">خانه</a> <span class="kicker">حساب '+(user.owner?'مدیر کل':'کاربری')+'</span><h2>'+esc(p.name)+'</h2></div>'+btn('exit','خروج')+'</div>'+(p.status!=='active'?'<div class="panel"><h3>'+(p.status==='pending'?'در انتظار تأیید مدیر در تلگرام':'درخواست عضویت رد شد')+'</h3><p>'+(p.notified?'درخواست ارسال شده است.':'وضعیت درخواست در سرویس ثبت شده است.')+'</p>'+btn('sync','بررسی وضعیت')+'</div>':'<p class="muted">'+(user.owner?'دسترسی کامل · مدیر کل':(l?plans[l-1].name+(p.expires===p.approved+72*3600000?' · آزمایشی':' · اشتراک فعال'):'پایان دسترسی')+' · اعتبار تا '+day(p.expires))+'</p><div class="actions">'+btn('paper','معامله مجازی',view==='paper'?'primary':'secondary')+btn('real','صرافی واقعی',view==='real'?'primary':'secondary')+(l?btn('ticket','تحلیل و سفارش'):'')+btn('orders','موقعیت‌ها و سود')+(user.owner?btn('admin',icon('Settings')+' مدیریت')+btn('shop','تعرفه و کیف پول'):btn('plans','اشتراک'))+(l>=2?btn('risk','اندازه موقعیت')+btn('reports','آزمایش استراتژی'):'')+(l===3?btn('export',icon('Download')+' دفتر مجازی'):'')+'</div>'+(user.invoice?'<p>آخرین پرداخت · '+({paid:'تأیید شد',pending:'در انتظار بررسی مدیر',rejected:'رد شد'}[user.invoice.status])+'</p>':'')+(user.invoice?.status==='pending'?btn('sync','بررسی پرداخت'):'')+benefits(l)+robot(l)+(view==='real'?realDesk():paperDesk())+'<details><summary>راهنمای معامله</summary>'+steps()+'</details>')
  document.body.classList.remove('chartOpen')
  if($('orderSlot')){
   const layout=document.querySelector('#desk .layout')
   $('orderSlot').append(layout.firstElementChild)
   layout.classList.add('ledger')
+  if(assistant){
+   const note=document.createElement('p')
+   note.textContent=requested===selectedPair?'نماد صرافی · '+requested+'/USDT':'نماد صفحه شناسایی نشد یا خارج از اشتراک است. نماد را دستی انتخاب کن.'
+   $('signal').before(note)
+   if(requested!==selectedPair){
+    $('pair').insertAdjacentHTML('afterbegin','<option value="" selected disabled>انتخاب بازار</option>')
+    $('signal').textContent='برای شروع تحلیل، بازار را انتخاب کن.'
+    paint()
+    return
+   }
+  }
   selectMarket(selectedPair,selectedFrame)
  }else{marks();refreshQuotes()}
  paint()
@@ -380,19 +501,20 @@ async function reports(){
  if($('scenario'))$('scenario').onchange=drawTable;drawTable()
 }
 function home(id){
+ stopScan()
  document.body.classList.remove('chartOpen')
  tab='home';$('home').hidden=false;$('desk').hidden=true
  requestAnimationFrame(()=>{($(id)||$('home')).scrollIntoView()})
 }
 function route(){
  const id=location.hash.slice(1)
- if(['dashboard','admin','register'].includes(id))join(id==='register').catch(e=>toast(e.message))
+ if(id.startsWith('assistant/')||['dashboard','admin','register'].includes(id))join(id==='register').catch(e=>toast(e.message))
  else home(id)
 }
 async function reload(message){
  await load()
  $('modal').close()
- if(user.profile){history.replaceState(null,'','#dashboard');renderDesk()}
+ if(user.profile){if(!assistant)history.replaceState(null,'','#dashboard');renderDesk()}
  if(message)toast(message)
 }
 async function csv(){
@@ -414,8 +536,26 @@ document.addEventListener('click',async e=>{
  nav.classList.remove('show')
  if(busy)return
  try{
+  if(a==='addon')return addon()
+  if(a==='insights')return await inspectMarket()
+  if(a==='retest')return await readInsights(selectedPair,selectedFrame)
+  if(a==='scanner')return await scanner()
+  if(a==='startScan')return await startScan()
+  if(a==='stopScan')return stopScan()
+  if(a==='selectScan'){
+   $('modal').close()
+   selectMarket(v,'1h')
+   $('chartArea').scrollIntoView()
+   return
+  }
+  if(a==='alerts'){
+   const data=await api('alerts',{action:v})
+   if(data.url)modal('اتصال خصوصی تلگرام','<p>با حساب تلگرام خودت تا ۱۰ دقیقه آینده Start را بزن و دوباره وارد اسکن شو. لینک شخصی است.</p><a class="primary" target="_blank" rel="noopener noreferrer" href="'+esc(data.url)+'">باز کردن ربات</a>')
+   else{notifyScan=false;await scanner()}
+   return
+  }
   if(a==='chartMode'){localChart=!localChart;chartMode();return}
-  if(a==='signal'){refreshQuotes();return signal()}
+  if(a==='signal'&&$('pair').value){refreshQuotes();return signal()}
   if(a==='ticket')return document.querySelector('.ticket').scrollIntoView({block:'start'})
   if(a==='orders')return document.querySelector('#desk .layout')?.scrollIntoView({block:'start'})
   if(a==='expand')return expandChart()
@@ -438,7 +578,7 @@ document.addEventListener('click',async e=>{
   if(a==='period'){annual=v==='year';pricing()}
   if(a==='plan')await plan(+v)
   if(a==='plans'){$('modal').close();location.hash='plans'}
-  if(a==='exit'){if(location.hostname==='quant-trade-fa.vercel.app'){await api('logout',{});location.replace('/')}else{if(user.owner)await api('logout',{});window.open('/signout-with-chatgpt?returnTo=%2F','_top')}}
+  if(a==='exit'){stopScan();if(location.hostname==='quant-trade-fa.vercel.app'){await api('logout',{});location.replace('/')}else{if(user.owner)await api('logout',{});window.open('/signout-with-chatgpt?returnTo=%2F','_top')}}
   if(a==='admin'){await load();admin()}
   if(a==='paper'||a==='real'){
    if(a===view)return
@@ -518,6 +658,7 @@ async function checkAccess(force=false){
   lastCheck=Date.now()
   if(!next.profile){location.reload();return}
   if(accessKey(next)!==accessKey(before)){
+   if(next.level!==user.level)stopScan()
    user=next;renderDesk()
    toast(next.level&&next.invoice?.status==='paid'?'اشتراک '+plans[next.level-1].name+' فعال شد.':'وضعیت درخواست به‌روز شد.')
   }

@@ -11,8 +11,8 @@ export const terms=[
 ['حدود مسئولیت','تا حد مجاز قانون، مسئولیت ارائه‌دهنده بابت خسارت مستقیم اثبات‌شده به مبلغ اشتراک دریافتی در دوره مربوط محدود است و شامل عدم‌النفع، خسارت غیرمستقیم، تغییر بازار، اختلال صرافی یا تصمیم مستقل کاربر نیست. این بند مسئولیت‌های غیرقابل اسقاط قانونی را رفع نمی‌کند.'],
 ['پذیرش الکترونیکی','نام تایپ‌شده، تأیید صریح، شناسه حساب و زمان سرور به عنوان سابقه پذیرش این نسخه نگهداری می‌شوند. تغییر اساسی تعهدات مستلزم پذیرش مجدد است. نسخه قابل چاپ در اختیار کاربر قرار می‌گیرد.']
 ]
-export const plans=[{name:'دیدبان',price:25,annual:240,n:5,limit:2},{name:'راهبرد',price:65,annual:624,n:12,limit:10},{name:'مدار',price:150,annual:1440,n:25,limit:25}]
-export const coins='BTC ETH SOL BNB XRP ADA DOGE AVAX LINK DOT TRX LTC BCH AAVE NEAR SUI UNI FIL ATOM ETC OP ARB INJ RENDER PEPE'.split(' ')
+export const plans=[{name:'دیدبان',price:19,annual:182.4,n:10,limit:3},{name:'راهبرد',price:49,annual:470.4,n:30,limit:15},{name:'مدار',price:89,annual:854.4,n:100,limit:30}]
+export const coins='BTC ETH SOL BNB XRP ADA DOGE AVAX LINK DOT TRX LTC BCH AAVE NEAR SUI UNI FIL ATOM ETC OP ARB INJ RENDER PEPE XLM SHIB HBAR ICP APT ALGO ZEC TAO ONDO WLD FET VET POL SEI TIA CRV JUP PENDLE LDO PYTH STX ENS BONK CHZ SUSHI HYPE AR RAY AERO ZRO QNT XAUT STRK VTHO INIT PORTAL XAI XPL ZIL MEME ETHFI MOVR MON BIO WLFI KAIA SKY WIF NOT LUNC MORPHO PENGU HNT CYBER LINEA MOVE VIRTUAL SYRUP TRUMP MANTA ZK JTO VANA AVNT BARD ERA ARKM CAKE COMP XTZ SAND MANA GALA IMX FLOKI'.split(' ')
 export const frames={'15m':15,'1h':60,'4h':240,'1d':1440}
 plans[0].frames=['1h']
 plans[1].frames=['1h','15m','4h']

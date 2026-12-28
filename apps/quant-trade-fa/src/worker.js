@@ -6,7 +6,7 @@ import {quote,dollar} from './rate.js'
 import {exchange} from "./exchange.js"
 import {coins,terms,version,plans} from './terms.js'
 import {net,row,run,all,trade,getLevel,must} from './logic.js'
-import {activate,configure,notify,sync} from './telegram.js'
+import {alertSettings,sendAlert,activate,configure,notify,sync} from './telegram.js'
 const headers={'cache-control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'}
 const json=(data,status=200)=>Response.json(data,{headers,status})
 const feeds={
@@ -180,6 +180,14 @@ async function handle(req,env){
  must(req.method==='POST' && req.headers.get('origin')===u.origin && req.headers.get('content-type')?.startsWith('application/json'),'درخواست معتبر نیست.')
  const raw=await req.text();must(raw.length<5000,'حجم زیاد است',400)
  let b;try{b=JSON.parse(raw)}catch{};must(b&&typeof b==='object','درخواست نامعتبر',400);const op=path.slice(5)
+ if(op==='alerts'){
+  must(m&&(level>=2||b.action==='off'))
+  return json(await alertSettings(env,uid,b.action))
+ }
+ if(op==='scanalert'){
+  must(level>=2&&req.headers.get('x-qt-scan')==='internal')
+  return json({sent:await sendAlert(env,uid,b.signals)})
+ }
  if(op==='register'){
   must(!m,'برای این حساب درخواست ثبت شده است.',409)
   const name=String(b.name||'').trim()
